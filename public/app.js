@@ -56,6 +56,34 @@
     catch { return value ? [value] : []; }
   }
 
+
+  // ---------- Presentation helpers ----------
+  function senderName(value) {
+    const raw = String(value || "").trim();
+    const match = raw.match(/^"?([^"<]+?)"?\s*<[^>]+>$/);
+    return (match ? match[1].trim() : raw) || "未知发件人";
+  }
+  function avatarHtml(name, large) {
+    const label = senderName(name);
+    let hash = 0;
+    for (const ch of label.toLowerCase()) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+    const hue = hash % 360;
+    const initial = [...label][0] || "?";
+    return `<span class="avatar${large ? " lg" : ""}" aria-hidden="true" ` +
+      `style="background:linear-gradient(180deg,hsl(${hue} 32% 42%),hsl(${hue} 36% 32%))">${escapeText(initial.toUpperCase())}</span>`;
+  }
+  function fmtTime(value) {
+    if (!value) return "";
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return value;
+    const now = new Date();
+    const sameDay = d.toDateString() === now.toDateString();
+    if (sameDay) return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+    if (d.getFullYear() === now.getFullYear())
+      return d.toLocaleDateString([], { month: "numeric", day: "numeric" });
+    return d.toLocaleDateString([], { year: "numeric", month: "numeric", day: "numeric" });
+  }
+
   // Many senders ship HTML-only mail (no text/plain part). Derive readable
   // text from the HTML so the detail view is never blank.
   function htmlToText(html) {
@@ -96,8 +124,9 @@
     $("app").classList.remove("hidden");
     document.querySelectorAll(".admin-only").forEach((el) =>
       el.classList.toggle("hidden", !isAdmin()));
-    $("current-user").textContent =
-      `${me.display_name || me.username}（${isAdmin() ? "管理员" : "普通用户"}）`;
+    $("current-user").innerHTML =
+      `${avatarHtml(me.display_name || me.username)}<span class="who"><b>${escapeText(me.display_name || me.username)}</b>` +
+      `<small>${isAdmin() ? "管理员" : "普通用户"}</small></span>`;
     $("address-hint").textContent = isAdmin()
       ? (features.routingSyncConfigured
           ? "管理员可管理全部地址。创建/停用/删除会自动同步 Cloudflare Email Routing 规则；转发目标必须先在 Cloudflare 中验证。"
@@ -156,15 +185,14 @@
     renderMailboxSwitcher();
     $("address-list").innerHTML = addresses.map((a) => `
       <div class="simple-row address-row" data-id="${escapeText(a.id)}">
-        <div>
-          <b>${escapeText(a.address)}</b>
-          ${a.display_name ? `<small>${escapeText(a.display_name)}</small>` : ""}
-          <br><small>
-            ${a.enabled ? "启用" : "停用"} · ${escapeText(routingLabel(a))}
-            ${isAdmin() ? ` · 所属：${escapeText(a.owner_username || "未分配")}` : ""}
-            ${a.forward_to ? ` · 转发到 ${escapeText(a.forward_to)}` : ""}
-            ${a.note ? ` · ${escapeText(a.note)}` : ""}
-          </small>
+        ${avatarHtml(a.display_name || a.address)}
+        <div class="row-main">
+          <span class="row-title"><b>${escapeText(a.address)}</b>
+            <span class="pill ${a.enabled ? "ok" : ""}">${a.enabled ? "启用" : "停用"}</span>
+            <span class="pill ${a.routing_status === "synced" ? "ok" : a.routing_status === "error" ? "err" : "warn"}">${escapeText(routingLabel(a))}</span>
+          </span>
+          <small>${[a.display_name, isAdmin() ? `所属：${a.owner_username || "未分配"}` : "",
+            a.forward_to ? `转发到 ${a.forward_to}` : "", a.note].filter(Boolean).map(escapeText).join(" · ")}</small>
         </div>
         ${isAdmin() ? `<div class="row-actions">
           <select data-field="owner">
@@ -222,10 +250,13 @@
       `<option value="${escapeText(u.id)}">${escapeText(u.username)}${u.role === "admin" ? "（管理员）" : ""}</option>`).join("");
     $("user-list").innerHTML = users.map((u) => `
       <div class="simple-row" data-id="${escapeText(u.id)}">
-        <div>
-          <b>${escapeText(u.username)}</b>
-          ${u.display_name ? `<small>${escapeText(u.display_name)}</small>` : ""}
-          <br><small>${u.role === "admin" ? "管理员" : "普通用户"} · ${u.enabled ? "启用" : "停用"} · ${u.address_count} 个邮箱地址 · 创建于 ${escapeText(fmtDate(u.created_at))}</small>
+        ${avatarHtml(u.display_name || u.username)}
+        <div class="row-main">
+          <span class="row-title"><b>${escapeText(u.display_name || u.username)}</b>
+            <span class="pill ${u.role === "admin" ? "accent" : ""}">${u.role === "admin" ? "管理员" : "普通用户"}</span>
+            <span class="pill ${u.enabled ? "ok" : "err"}">${u.enabled ? "启用" : "停用"}</span>
+          </span>
+          <small>@${escapeText(u.username)} · ${u.address_count} 个邮箱地址 · 创建于 ${escapeText(fmtDate(u.created_at))}</small>
         </div>
         <div class="row-actions">
           <button class="secondary" data-action="reset">重置密码</button>
@@ -296,9 +327,12 @@
     }
     list.innerHTML = data.emails.map((mail) => `
       <button class="mail-item ${selectedId === mail.id ? "selected" : ""} ${mail.status === "unread" ? "unread" : ""}" data-id="${escapeText(mail.id)}">
-        <div class="mail-from"><span>${mail.status === "unread" ? '<i class="unread-dot"></i>' : ""}${escapeText(mail.header_from || mail.envelope_from)}</span><small>${escapeText(fmtDate(mail.received_at))}</small></div>
-        <div class="mail-subject">${escapeText(mail.subject || "(无主题)")}</div>
-        <div class="mail-meta">收件：${escapeText(mail.envelope_to)}</div>
+        ${avatarHtml(mail.header_from || mail.envelope_from)}
+        <span class="mail-main">
+          <span class="mail-from"><span class="sender">${mail.status === "unread" ? '<i class="unread-dot"></i>' : ""}${escapeText(senderName(mail.header_from || mail.envelope_from))}</span><small>${escapeText(fmtTime(mail.received_at))}</small></span>
+          <span class="mail-subject">${escapeText(mail.subject || "(无主题)")}</span>
+          <span class="mail-meta">${escapeText(mail.envelope_to)}</span>
+        </span>
       </button>`).join("");
     list.querySelectorAll(".mail-item").forEach((button) => {
       button.addEventListener("click", () => openEmail(button.dataset.id).catch((e) => notify(e.message)));
@@ -359,16 +393,19 @@
     const htmlPreview = e.html_body ? buildPreview(false) : "";
     $("mail-detail").innerHTML = `
       <div class="detail-head">
-        <div class="eyebrow">MESSAGE DETAIL</div>
         <h3>${escapeText(e.subject || "(无主题)")}</h3>
-        <div class="detail-fields">
-          <div>发件人：<b>${escapeText(e.header_from || e.envelope_from)}</b></div>
-          <div>信封发件人：<b>${escapeText(e.envelope_from)}</b></div>
-          <div>收件人：<b>${escapeText(e.envelope_to)}</b></div>
-          <div>抄送：<b>${escapeText(e.cc || "无")}</b></div>
-          <div>接收时间：<b>${escapeText(fmtDate(e.received_at))}</b></div>
-          ${e.processing_status !== "stored" ? `<div>处理状态：<b>${escapeText(e.processing_status)}${e.error_message ? `（${escapeText(e.error_message)}）` : ""}</b></div>` : ""}
+        <div class="detail-sender">
+          ${avatarHtml(e.header_from || e.envelope_from, true)}
+          <div class="who"><b>${escapeText(senderName(e.header_from || e.envelope_from))}</b>
+            <small>${escapeText(e.header_from || e.envelope_from)}</small></div>
+          <time>${escapeText(fmtDate(e.received_at))}</time>
         </div>
+        <dl class="detail-fields">
+          <dt>收件人</dt><dd>${escapeText(e.envelope_to)}</dd>
+          ${e.cc ? `<dt>抄送</dt><dd>${escapeText(e.cc)}</dd>` : ""}
+          <dt>信封发件人</dt><dd>${escapeText(e.envelope_from)}</dd>
+          ${e.processing_status !== "stored" ? `<dt>处理状态</dt><dd>${escapeText(e.processing_status)}${e.error_message ? `（${escapeText(e.error_message)}）` : ""}</dd>` : ""}
+        </dl>
       </div>
       <div class="detail-actions">
         <button data-action="reply">回复</button>
@@ -380,7 +417,7 @@
       </div>
       <h4>附件（${attachments.length}）</h4>
       <div class="attachment-list">${attachments.map((a) =>
-        `<a class="attachment" href="/api/attachments/${encodeURIComponent(a.id)}" data-download data-filename="${escapeText(a.filename)}">${escapeText(a.filename)} · ${Math.ceil(a.size_bytes / 1024)} KB</a>`
+        `<a class="attachment" href="/api/attachments/${encodeURIComponent(a.id)}" data-download data-filename="${escapeText(a.filename)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><span class="fname">${escapeText(a.filename)}</span><span class="fsize">${Math.ceil(a.size_bytes / 1024)} KB</span></a>`
       ).join("") || '<span class="muted">无附件</span>'}</div>
       <h4>正文</h4>
       ${e.html_body ? `<div class="detail-actions">
@@ -474,11 +511,12 @@
     const data = await api(`/api/sent?${params}`);
     $("sent-list").innerHTML = data.sent.map((s) => `
       <div class="simple-row">
-        <div>
-          <b>${escapeText(s.subject)}</b>
-          <br><small>${escapeText(s.from_address)} → ${escapeText(parseJsonList(s.to_addresses).join(", "))}
-          · ${escapeText(fmtDate(s.created_at))}
-          · ${s.status === "sent" ? "已发送" : `发送失败：${escapeText(s.error_message || "")}`}</small>
+        ${avatarHtml(s.from_address)}
+        <div class="row-main">
+          <span class="row-title"><b>${escapeText(s.subject)}</b>
+            <span class="pill ${s.status === "sent" ? "ok" : "err"}">${s.status === "sent" ? "已发送" : "发送失败"}</span></span>
+          <small>${escapeText(s.from_address)} → ${escapeText(parseJsonList(s.to_addresses).join(", "))}
+          · ${escapeText(fmtDate(s.created_at))}${s.status === "sent" ? "" : ` · ${escapeText(s.error_message || "")}`}</small>
           ${s.text_body ? `<div class="sent-body">${escapeText(s.text_body)}</div>` : ""}
         </div>
       </div>`).join("") || '<div class="empty">暂无发送记录</div>';
@@ -489,8 +527,10 @@
     const data = await api("/api/rules");
     $("rule-list").innerHTML = data.rules.map((r) => `
       <div class="simple-row" data-id="${escapeText(r.id)}">
-        <span><b>${escapeText(r.name)}</b><br><small>${escapeText(r.field)} ${escapeText(r.operator)} “${escapeText(r.value)}” → ${escapeText(r.action)}</small></span>
-        <span class="row-actions"><small>${r.enabled ? "启用" : "停用"}</small>
+        <div class="row-main"><span class="row-title"><b>${escapeText(r.name)}</b>
+          <span class="pill ${r.enabled ? "ok" : ""}">${r.enabled ? "启用" : "停用"}</span></span>
+          <small>${escapeText(r.field)} ${escapeText(r.operator)} “${escapeText(r.value)}” → ${escapeText(r.action)}</small></div>
+        <span class="row-actions">
         <button class="danger" data-action="delete">删除</button></span>
       </div>`).join("") || '<div class="empty">尚未创建规则</div>';
     $("rule-list").querySelectorAll("[data-action='delete']").forEach((button) => {
