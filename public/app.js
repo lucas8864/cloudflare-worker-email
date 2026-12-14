@@ -295,7 +295,7 @@
       return;
     }
     list.innerHTML = data.emails.map((mail) => `
-      <button class="mail-item ${selectedId === mail.id ? "selected" : ""}" data-id="${escapeText(mail.id)}">
+      <button class="mail-item ${selectedId === mail.id ? "selected" : ""} ${mail.status === "unread" ? "unread" : ""}" data-id="${escapeText(mail.id)}">
         <div class="mail-from"><span>${mail.status === "unread" ? '<i class="unread-dot"></i>' : ""}${escapeText(mail.header_from || mail.envelope_from)}</span><small>${escapeText(fmtDate(mail.received_at))}</small></div>
         <div class="mail-subject">${escapeText(mail.subject || "(无主题)")}</div>
         <div class="mail-meta">收件：${escapeText(mail.envelope_to)}</div>

@@ -52,13 +52,13 @@
   <div id="app" class="app hidden">
     <aside class="sidebar">
       <div class="brand"><span class="brand-mark">EM</span><b>Email Manager</b></div>
-      <nav>
-        <button class="nav active" data-view="inbox">▣ <span>收件箱</span></button>
-        <button class="nav" data-view="compose">✎ <span>写邮件</span></button>
-        <button class="nav" data-view="sent">➤ <span>已发送</span></button>
-        <button class="nav" data-view="addresses">＠ <span>邮箱地址</span></button>
-        <button class="nav admin-only hidden" data-view="users">👥 <span>用户账户</span></button>
-        <button class="nav admin-only hidden" data-view="rules">⚙ <span>处理规则</span></button>
+      <nav aria-label="主导航">
+        <button class="nav active" data-view="inbox"><span class="nav-icon" aria-hidden="true">▣</span><span>收件箱</span></button>
+        <button class="nav" data-view="compose"><span class="nav-icon" aria-hidden="true">✎</span><span>写邮件</span></button>
+        <button class="nav" data-view="sent"><span class="nav-icon" aria-hidden="true">➤</span><span>已发送</span></button>
+        <button class="nav" data-view="addresses"><span class="nav-icon" aria-hidden="true">＠</span><span>邮箱地址</span></button>
+        <button class="nav admin-only hidden" data-view="users"><span class="nav-icon" aria-hidden="true">👥</span><span>用户账户</span></button>
+        <button class="nav admin-only hidden" data-view="rules"><span class="nav-icon" aria-hidden="true">⚙</span><span>处理规则</span></button>
       </nav>
       <div class="sidebar-bottom">
         <div id="current-user" class="current-user"></div>
@@ -70,7 +70,7 @@
       <header class="topbar">
         <div><div class="eyebrow">WEBMAIL</div><h2 id="page-title">收件箱</h2></div>
         <div class="top-actions">
-          <select id="mailbox-switcher" title="邮箱切换"></select>
+          <select id="mailbox-switcher" title="邮箱切换" aria-label="邮箱切换"></select>
           <button id="refresh" class="secondary">刷新</button>
           <button id="logout" class="secondary">退出</button>
         </div>
@@ -83,8 +83,8 @@
           <article class="stat"><span>今日接收</span><strong id="stat-today">—</strong></article>
         </div>
         <div class="toolbar">
-          <input id="search" type="search" placeholder="搜索发件人、收件人、主题或正文">
-          <select id="status-filter"><option value="">全部状态</option><option value="unread">未读</option><option value="read">已读</option><option value="archived">已归档</option></select>
+          <input id="search" type="search" aria-label="搜索邮件" placeholder="搜索发件人、收件人、主题或正文">
+          <select id="status-filter" aria-label="按状态筛选"><option value="">全部状态</option><option value="unread">未读</option><option value="read">已读</option><option value="archived">已归档</option></select>
         </div>
         <div class="mail-layout">
           <div class="mail-list panel"><div id="mail-list" class="mail-items"><div class="empty">正在加载邮件…</div></div></div>
