@@ -18,7 +18,7 @@
 		{
 			"binding": "DB",
 			"database_name": "email-manager-db",
-			"database_id": "4f96d91a-b92a-4c1a-a4d4-460cefabc985"",
+			"database_id": "4f96d91a-b92a-4c1a-a4d4-460cefabc985",
 			"migrations_dir": "migrations"
 		},
 		{
