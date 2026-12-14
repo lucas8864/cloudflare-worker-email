@@ -6,12 +6,27 @@
   <meta name="color-scheme" content="dark">
   <title>Email Manager</title>
   <link rel="stylesheet" href="/styles.css">
+  <script>
+    // Apply saved appearance before first paint to avoid theme flash.
+    try {
+      var a = JSON.parse(localStorage.getItem("appearance") || "{}");
+      var r = document.documentElement;
+      if (a.theme) r.dataset.theme = a.theme;
+      if (a.background) r.dataset.bg = a.background;
+      if (a.density) r.dataset.density = a.density;
+      if (a.font) r.dataset.font = a.font;
+      if (a.sidebar) r.dataset.sidebar = a.sidebar;
+      if (a.accent) { r.style.setProperty("--accent", a.accent); }
+      if (a.bgImage) r.style.setProperty("--bg-image", 'url("' + a.bgImage.replace(/"/g, "") + '")');
+      if (a.bgDim != null) r.style.setProperty("--bg-dim", a.bgDim);
+    } catch (e) {}
+  </script>
 </head>
 <body>
   <div id="login" class="login-wrap">
     <div class="login-card">
       <div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></div>
-      <h1>Email Manager</h1>
+      <h1 id="login-title">Email Manager</h1>
       <p>网页版邮箱账户管理</p>
       <div class="login-tabs">
         <button type="button" class="tab active" data-login-tab="account">账户登录</button>
@@ -51,7 +66,7 @@
 
   <div id="app" class="app hidden">
     <aside class="sidebar">
-      <div class="brand"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><b>Email Manager</b></div>
+      <div class="brand"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><b id="brand-title">Email Manager</b></div>
       <nav aria-label="主导航">
         <button class="nav active" data-view="inbox"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1Z"/></svg></span><span>收件箱</span></button>
         <button class="nav" data-view="compose"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></span><span>写邮件</span></button>
@@ -60,6 +75,7 @@
         <button class="nav" data-view="addresses"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg></span><span>邮箱地址</span></button>
         <button class="nav admin-only hidden" data-view="users"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></span><span>用户账户</span></button>
         <button class="nav admin-only hidden" data-view="rules"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h13M21 18h-1"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="19" cy="18" r="2"/></svg></span><span>处理规则</span></button>
+        <button class="nav" data-view="settings"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span><span>设置</span></button>
       </nav>
       <div class="sidebar-bottom">
         <div id="current-user" class="current-user"></div>
@@ -76,6 +92,7 @@
           <button id="logout" class="secondary">退出</button>
         </div>
       </header>
+      <div id="announcement" class="announcement hidden"><span id="announcement-text"></span><button id="announcement-close" aria-label="关闭公告">✕</button></div>
 
       <section id="view-inbox" class="view">
         <div class="stats">
@@ -162,6 +179,9 @@
           </form>
           <div id="rule-list" class="simple-list"></div>
         </div>
+      </section>
+      <section id="view-settings" class="view hidden">
+        <div class="settings-wrap" id="settings-wrap"></div>
       </section>
       <div id="toast" class="toast" role="status"></div>
     </main>

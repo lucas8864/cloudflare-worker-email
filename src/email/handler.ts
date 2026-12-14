@@ -1,6 +1,7 @@
 import PostalMime from "postal-mime";
 import type { Env } from "../types";
 import { asIso, getId, safeFilename } from "../utils";
+import { getSettings } from "../settings";
 
 interface InboundMessage {
   from: string;
@@ -56,17 +57,39 @@ export async function handleIncomingEmail(
   // list (unassigned) the first time mail arrives for it, e.g. via catch-all.
   // Existing addresses keep their owner/forward/enabled settings untouched.
   if (!addressConfig) {
-    const address = message.to.trim().toLowerCase();
-    await env.DB.prepare(
-      `INSERT INTO email_addresses
-         (id, address, enabled, note, created_at, routing_status, updated_at)
-       SELECT ?, ?, 1, ?, ?, 'manual', ?
-       WHERE NOT EXISTS (
-         SELECT 1 FROM email_addresses WHERE lower(address) = lower(?)
-       )`
-    ).bind(
-      getId(), address, "自动发现（收到邮件时添加）", receivedAt, receivedAt, address
-    ).run();
+    const settings = await getSettings(env);
+    if (settings.auto_register_enabled) {
+      let allowed = true;
+      if (settings.auto_register_daily_cap > 0) {
+        const row = await env.DB.prepare(
+          `SELECT COUNT(*) AS count FROM email_addresses
+           WHERE note = ? AND substr(created_at, 1, 10) = ?`
+        ).bind("自动发现（收到邮件时添加）", receivedAt.slice(0, 10))
+          .first<{ count: number }>();
+        allowed = (row?.count || 0) < settings.auto_register_daily_cap;
+      }
+      if (allowed) {
+        const address = message.to.trim().toLowerCase();
+        const forward = settings.default_forward_address &&
+          settings.default_forward_address !== address
+          ? settings.default_forward_address : null;
+        await env.DB.prepare(
+          `INSERT INTO email_addresses
+             (id, address, enabled, note, created_at, routing_status, updated_at, forward_to)
+           SELECT ?, ?, 1, ?, ?, 'manual', ?, ?
+           WHERE NOT EXISTS (
+             SELECT 1 FROM email_addresses WHERE lower(address) = lower(?)
+           )`
+        ).bind(
+          getId(), address, "自动发现（收到邮件时添加）", receivedAt, receivedAt,
+          forward, address
+        ).run();
+        if (forward) {
+          // Forward this first mail too, using the just-registered default.
+          await maybeForward(message, env, { enabled: 1, forward_to: forward });
+        }
+      }
+    }
   }
   const rawKey = `raw/${receivedAt.slice(0, 10)}/${id}.eml`;
 

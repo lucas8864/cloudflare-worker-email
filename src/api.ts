@@ -6,6 +6,7 @@ import {
   type Principal, type UserRow
 } from "./auth";
 import { deleteRoutingRule, syncRoutingRule } from "./cloudflare";
+import { getSettings, saveSettings, PUBLIC_SETTING_KEYS, type SystemSettings } from "./settings";
 
 // Best-effort brute-force brake for failed auth attempts. Per-isolate memory
 // only; for real protection also use Cloudflare Access / WAF rate limiting.
@@ -37,7 +38,7 @@ function recordFailedAuth(request: Request): void {
 function corsHeaders(request: Request): HeadersInit {
   const origin = request.headers.get("origin");
   const headers: Record<string, string> = {
-    "access-control-allow-methods": "GET,POST,PATCH,DELETE,OPTIONS",
+    "access-control-allow-methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
     "access-control-allow-headers": "Authorization,Content-Type",
     "vary": "Origin"
   };
@@ -60,14 +61,9 @@ function withCookie(response: Response, cookie: string): Response {
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-// Sending abuse limits. Counts are taken from sent_emails (every recorded
-// attempt, sent or failed) so a compromised account cannot burn the Resend
+// Sending abuse limits are admin-configurable (see settings.ts); counts are
+// taken from sent_emails so a compromised account cannot burn the Resend
 // quota or the domain's reputation. Checked before the provider call.
-const SEND_MAX_RECIPIENTS = 50;      // To + Cc per message
-const SEND_USER_HOURLY_LIMIT = 20;   // per user account
-const SEND_USER_DAILY_LIMIT = 100;
-const SEND_FROM_HOURLY_LIMIT = 20;   // per from-address (also covers ADMIN_TOKEN)
-const SEND_FROM_DAILY_LIMIT = 100;
 function normalizeEmail(value: unknown): string {
   return typeof value === "string" ? value.trim().toLowerCase() : "";
 }
@@ -137,7 +133,7 @@ async function applyRoutingSync(env: Env, address: AddressRow): Promise<AddressR
 
 /** Returns an error message when a sending limit is hit, else null. */
 async function checkSendRateLimit(
-  env: Env, principal: Principal, fromAddress: string
+  env: Env, principal: Principal, fromAddress: string, limits: SystemSettings
 ): Promise<string | null> {
   const now = Date.now();
   const hourAgo = new Date(now - 60 * 60 * 1000).toISOString();
@@ -149,18 +145,18 @@ async function checkSendRateLimit(
     return row?.count || 0;
   };
   if (principal.userId) {
-    if (await count("user_id = ?", principal.userId, hourAgo) >= SEND_USER_HOURLY_LIMIT) {
-      return `发送过于频繁：每小时最多发送 ${SEND_USER_HOURLY_LIMIT} 封，请稍后再试`;
+    if (await count("user_id = ?", principal.userId, hourAgo) >= limits.send_user_hourly) {
+      return `发送过于频繁：每小时最多发送 ${limits.send_user_hourly} 封，请稍后再试`;
     }
-    if (await count("user_id = ?", principal.userId, dayAgo) >= SEND_USER_DAILY_LIMIT) {
-      return `已达每日发送上限（${SEND_USER_DAILY_LIMIT} 封），请明天再试`;
+    if (await count("user_id = ?", principal.userId, dayAgo) >= limits.send_user_daily) {
+      return `已达每日发送上限（${limits.send_user_daily} 封），请明天再试`;
     }
   }
-  if (await count("lower(from_address) = lower(?)", fromAddress, hourAgo) >= SEND_FROM_HOURLY_LIMIT) {
-    return `该发件地址发送过于频繁：每小时最多发送 ${SEND_FROM_HOURLY_LIMIT} 封，请稍后再试`;
+  if (await count("lower(from_address) = lower(?)", fromAddress, hourAgo) >= limits.send_from_hourly) {
+    return `该发件地址发送过于频繁：每小时最多发送 ${limits.send_from_hourly} 封，请稍后再试`;
   }
-  if (await count("lower(from_address) = lower(?)", fromAddress, dayAgo) >= SEND_FROM_DAILY_LIMIT) {
-    return `该发件地址已达每日发送上限（${SEND_FROM_DAILY_LIMIT} 封），请明天再试`;
+  if (await count("lower(from_address) = lower(?)", fromAddress, dayAgo) >= limits.send_from_daily) {
+    return `该发件地址已达每日发送上限（${limits.send_from_daily} 封），请明天再试`;
   }
   return null;
 }
@@ -172,6 +168,13 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
     return new Response(null, { status: 204, headers: corsHeaders(request) });
   }
   if (path === "/api/health") return json({ ok: true, app: env.APP_NAME || "Email Manager" });
+
+  if (path === "/api/settings/public" && request.method === "GET") {
+    const all = await getSettings(env);
+    const pub: Record<string, unknown> = {};
+    for (const key of PUBLIC_SETTING_KEYS) pub[key] = all[key];
+    return json({ settings: pub });
+  }
 
   try {
     // ---- Auth endpoints (no session required) ----
@@ -256,6 +259,22 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
     }
     const isAdmin = principal.role === "admin";
     const requireAdmin = () => isAdmin ? null : json({ error: "需要管理员权限" }, 403);
+
+    // ---- System settings (admin only) ----
+    if (path === "/api/settings" && request.method === "GET") {
+      const denied = requireAdmin(); if (denied) return denied;
+      return json({ settings: await getSettings(env) });
+    }
+    if (path === "/api/settings" && request.method === "PUT") {
+      const denied = requireAdmin(); if (denied) return denied;
+      const body = await request.json() as { settings?: Record<string, unknown> };
+      if (!body.settings || typeof body.settings !== "object") {
+        return json({ error: "请求格式不正确" }, 400);
+      }
+      const result = await saveSettings(env, body.settings);
+      if ("error" in result) return json({ error: result.error }, 400);
+      return json({ ok: true, settings: result.settings });
+    }
 
     // ---- Users (admin manages ALL accounts) ----
     if (path === "/api/users" && request.method === "GET") {
@@ -626,8 +645,9 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
         return json({ error: "收件人地址不正确" }, 400);
       }
       if (cc.some((addr) => !EMAIL_RE.test(addr))) return json({ error: "抄送地址不正确" }, 400);
-      if (to.length + cc.length > SEND_MAX_RECIPIENTS) {
-        return json({ error: `收件人过多：每封邮件最多 ${SEND_MAX_RECIPIENTS} 个收件人（To+Cc）` }, 429);
+      const settings = await getSettings(env);
+      if (to.length + cc.length > settings.send_max_recipients) {
+        return json({ error: `收件人过多：每封邮件最多 ${settings.send_max_recipients} 个收件人（To+Cc）` }, 429);
       }
       if (!subject) return json({ error: "主题不能为空" }, 400);
       if (!text && !html) return json({ error: "正文不能为空" }, 400);
@@ -652,7 +672,7 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
         inReplyTo = original.message_id;
       }
 
-      const rateLimited = await checkSendRateLimit(env, principal, fromRow.address);
+      const rateLimited = await checkSendRateLimit(env, principal, fromRow.address, settings);
       if (rateLimited) return json({ error: rateLimited }, 429);
 
       if (!env.RESEND_API_KEY) {

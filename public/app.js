@@ -551,12 +551,231 @@
       el.classList.toggle("active", el.dataset.view === view));
     $("page-title").textContent = ({
       inbox: "收件箱", compose: "写邮件", sent: "已发送",
-      addresses: "邮箱地址", users: "用户账户", rules: "处理规则"
+      addresses: "邮箱地址", users: "用户账户", rules: "处理规则", settings: "设置"
     })[view];
     if (view === "addresses") loadAddresses().catch((e) => notify(e.message));
     if (view === "users") loadUsers().then(loadAddresses).catch((e) => notify(e.message));
     if (view === "sent") loadSent().catch((e) => notify(e.message));
     if (view === "rules") loadRules().catch((e) => notify(e.message));
+    if (view === "settings") renderSettings().catch((e) => notify(e.message));
+  }
+
+  // ---------- Settings / appearance ----------
+  const THEME_OPTIONS = [
+    ["linear", "Linear 深色"], ["midnight", "午夜蓝"], ["graphite", "石墨"],
+    ["forest", "森绿"], ["plum", "梅紫"], ["light", "浅色"]
+  ];
+  const ACCENT_SWATCHES = ["#5e6ad2", "#2f81f7", "#0ea5a4", "#3fb950", "#d29922", "#e5534b", "#bc8cff", "#f778ba"];
+  let publicSettings = {};
+  let systemSettings = null;
+
+  function loadAppearance() {
+    try { return JSON.parse(localStorage.getItem("appearance") || "{}"); }
+    catch { return {}; }
+  }
+  function appearanceDefaults() {
+    return {
+      theme: publicSettings.default_theme || "linear",
+      accent: publicSettings.default_accent || "#5e6ad2",
+      background: publicSettings.default_background || "glow",
+      bgImage: "", bgDim: 0.55, density: "comfortable", font: "default", sidebar: "expanded"
+    };
+  }
+  function currentAppearance() {
+    return { ...appearanceDefaults(), ...loadAppearance() };
+  }
+  function applyAppearance(a) {
+    const r = document.documentElement;
+    r.dataset.theme = a.theme;
+    r.dataset.bg = a.background;
+    r.dataset.density = a.density;
+    r.dataset.font = a.font;
+    r.dataset.sidebar = a.sidebar;
+    r.style.setProperty("--accent", a.accent);
+    r.style.setProperty("--accent-hover", a.accent);
+    r.style.setProperty("--accent-soft", a.accent + "29");
+    r.style.setProperty("--bg-image", a.bgImage ? `url("${a.bgImage.replace(/"/g, "")}")` : "none");
+    r.style.setProperty("--bg-dim", a.bgDim);
+    document.querySelector('meta[name="color-scheme"]')?.setAttribute(
+      "content", a.theme === "light" ? "light" : "dark");
+  }
+  function saveAppearance(patch) {
+    const next = { ...loadAppearance(), ...patch };
+    localStorage.setItem("appearance", JSON.stringify(next));
+    applyAppearance({ ...appearanceDefaults(), ...next });
+  }
+  function applyBranding() {
+    const title = publicSettings.site_title || "Email Manager";
+    document.title = title;
+    if ($("login-title")) $("login-title").textContent = title;
+    if ($("brand-title")) $("brand-title").textContent = title;
+    const ann = (publicSettings.announcement || "").trim();
+    const dismissed = sessionStorage.getItem("announcement_dismissed") === ann;
+    if (ann && !dismissed && $("announcement")) {
+      $("announcement-text").textContent = ann;
+      $("announcement").classList.remove("hidden");
+    } else if ($("announcement")) {
+      $("announcement").classList.add("hidden");
+    }
+  }
+  async function loadPublicSettings() {
+    try {
+      const data = await fetch("/api/settings/public").then((r) => r.json());
+      publicSettings = data.settings || {};
+    } catch { publicSettings = {}; }
+    applyBranding();
+    // Only apply server defaults when user has no personal appearance saved.
+    if (!localStorage.getItem("appearance")) applyAppearance(currentAppearance());
+  }
+
+  function segControl(name, options, value) {
+    return `<div class="seg" data-seg="${name}">` + options.map(([v, label]) =>
+      `<button type="button" data-value="${v}" class="${v === value ? "active" : ""}">${label}</button>`
+    ).join("") + "</div>";
+  }
+  function settingRow(label, hint, control) {
+    return `<div class="setting-row"><div class="s-label"><b>${label}</b>${hint ? `<small>${hint}</small>` : ""}</div><div class="s-control">${control}</div></div>`;
+  }
+
+  async function renderSettings() {
+    const a = currentAppearance();
+    let html = `<div class="panel settings-card">
+      <h3>外观</h3><p class="muted">只保存在当前浏览器，修改立即生效。</p>
+      ${settingRow("主题", "界面配色方案", segControl("theme", THEME_OPTIONS, a.theme))}
+      ${settingRow("强调色", "按钮、未读点和选中状态的颜色",
+        `<div class="swatches">${ACCENT_SWATCHES.map((c) =>
+          `<button type="button" class="swatch ${c === a.accent ? "active" : ""}" data-accent="${c}" style="background:${c}" aria-label="强调色 ${c}"></button>`).join("")}
+          <input type="color" id="accent-custom" value="${escapeText(a.accent)}" title="自定义颜色"></div>`)}
+      ${settingRow("背景", "纯色、渐变、光晕或自定义图片",
+        segControl("background", [["solid", "纯色"], ["gradient", "渐变"], ["glow", "光晕"], ["image", "图片"]], a.background))}
+      <div id="bg-image-row" class="${a.background === "image" ? "" : "hidden"}">
+      ${settingRow("背景图片 URL", "仅支持 https 图片地址",
+        `<input type="url" id="bg-image-url" placeholder="https://example.com/bg.jpg" value="${escapeText(a.bgImage)}">`)}
+      ${settingRow("背景遮罩", "数值越大背景越暗、文字越清晰",
+        `<input type="range" id="bg-dim" min="0" max="0.9" step="0.05" value="${a.bgDim}">`)}
+      </div>
+      ${settingRow("列表密度", "邮件列表行距", segControl("density", [["comfortable", "舒适"], ["compact", "紧凑"]], a.density))}
+      ${settingRow("字体大小", "", segControl("font", [["small", "小"], ["default", "默认"], ["large", "大"]], a.font))}
+      ${settingRow("侧边栏", "桌面端展开或仅图标", segControl("sidebar", [["expanded", "展开"], ["collapsed", "折叠"]], a.sidebar))}
+      <div class="settings-actions"><button class="secondary" id="appearance-reset">恢复默认外观</button></div>
+    </div>`;
+
+    if (isAdmin()) {
+      if (!systemSettings) {
+        const data = await api("/api/settings");
+        systemSettings = data.settings;
+      }
+      const s = systemSettings;
+      const num = (key) => `<input type="number" data-sys="${key}" value="${s[key]}" min="0">`;
+      html += `<div class="panel settings-card">
+        <h3>系统配置</h3><p class="muted">管理员设置，对全部用户生效，保存后立即应用。</p>
+        ${settingRow("站点名称", "显示在登录页、侧边栏和浏览器标题",
+          `<input type="text" data-sys="site_title" value="${escapeText(s.site_title)}" maxlength="60">`)}
+        ${settingRow("公告横幅", "留空不显示；用户可关闭，关闭状态仅本次会话",
+          `<input type="text" data-sys="announcement" value="${escapeText(s.announcement)}" maxlength="300" placeholder="例如：今晚 23:00 维护">`)}
+        ${settingRow("新用户默认主题", "未自定义外观的用户使用", segControl("sys_default_theme", THEME_OPTIONS, s.default_theme))}
+        ${settingRow("新用户默认强调色", "",
+          `<input type="color" data-sys="default_accent" value="${escapeText(s.default_accent)}">`)}
+        ${settingRow("新用户默认背景", "", segControl("sys_default_background",
+          [["solid", "纯色"], ["gradient", "渐变"], ["glow", "光晕"]], s.default_background))}
+        ${settingRow("自动登记收件地址", "Catch-all 收到新地址邮件时自动加入地址列表",
+          `<button type="button" class="toggle" id="sys-auto-register" role="switch" aria-checked="${s.auto_register_enabled}"></button>`)}
+        ${settingRow("每日自动登记上限", "0 表示不限制，防止垃圾邮件刷爆地址列表", num("auto_register_daily_cap"))}
+        ${settingRow("自动登记默认转发", "新自动登记地址默认转发到此邮箱（需已在 Cloudflare 验证），留空不转发",
+          `<input type="email" data-sys="default_forward_address" value="${escapeText(s.default_forward_address)}" placeholder="you@example.com">`)}
+        ${settingRow("单封最多收件人", "To + Cc 合计", num("send_max_recipients"))}
+        ${settingRow("每用户每小时发送上限", "", num("send_user_hourly"))}
+        ${settingRow("每用户每天发送上限", "", num("send_user_daily"))}
+        ${settingRow("每发件地址每小时上限", "", num("send_from_hourly"))}
+        ${settingRow("每发件地址每天上限", "", num("send_from_daily"))}
+        <div class="settings-actions">
+          <button class="secondary" id="sys-reset">恢复默认</button>
+          <button id="sys-save">保存系统配置</button>
+        </div>
+      </div>`;
+    }
+    $("settings-wrap").innerHTML = html;
+    bindSettings(a);
+  }
+
+  function bindSettings(a) {
+    const wrap = $("settings-wrap");
+    wrap.querySelectorAll("[data-seg]").forEach((seg) => {
+      seg.querySelectorAll("button").forEach((btn) => btn.addEventListener("click", () => {
+        seg.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === btn));
+        const name = seg.dataset.seg;
+        if (name.startsWith("sys_")) return; // collected on save
+        saveAppearance({ [name]: btn.dataset.value });
+        if (name === "background") {
+          $("bg-image-row").classList.toggle("hidden", btn.dataset.value !== "image");
+        }
+      }));
+    });
+    wrap.querySelectorAll("[data-accent]").forEach((btn) => btn.addEventListener("click", () => {
+      wrap.querySelectorAll("[data-accent]").forEach((b) => b.classList.toggle("active", b === btn));
+      $("accent-custom").value = btn.dataset.accent;
+      saveAppearance({ accent: btn.dataset.accent });
+    }));
+    $("accent-custom").addEventListener("input", (e) => saveAppearance({ accent: e.target.value }));
+    const bgUrl = $("bg-image-url");
+    if (bgUrl) bgUrl.addEventListener("change", () => {
+      const v = bgUrl.value.trim();
+      if (v && !/^https:\/\//i.test(v)) { notify("背景图片只支持 https 地址"); return; }
+      saveAppearance({ bgImage: v, background: "image" });
+    });
+    const bgDim = $("bg-dim");
+    if (bgDim) bgDim.addEventListener("input", () => saveAppearance({ bgDim: Number(bgDim.value) }));
+    $("appearance-reset").addEventListener("click", () => {
+      localStorage.removeItem("appearance");
+      applyAppearance(currentAppearance());
+      renderSettings().catch((e) => notify(e.message));
+      notify("外观已恢复默认");
+    });
+
+    const toggle = $("sys-auto-register");
+    if (toggle) toggle.addEventListener("click", () => {
+      toggle.setAttribute("aria-checked", toggle.getAttribute("aria-checked") !== "true");
+    });
+    const saveBtn = $("sys-save");
+    if (saveBtn) saveBtn.addEventListener("click", async () => {
+      try {
+        const patch = {};
+        wrap.querySelectorAll("[data-sys]").forEach((input) => {
+          patch[input.dataset.sys] = input.type === "number" ? Number(input.value) : input.value;
+        });
+        wrap.querySelectorAll('[data-seg^="sys_"] .active').forEach((btn) => {
+          patch[btn.closest("[data-seg]").dataset.seg.replace("sys_", "")] = btn.dataset.value;
+        });
+        patch.auto_register_enabled = toggle.getAttribute("aria-checked") === "true";
+        const data = await api("/api/settings", { method: "PUT", body: JSON.stringify({ settings: patch }) });
+        systemSettings = data.settings;
+        publicSettings = {
+          site_title: systemSettings.site_title,
+          default_theme: systemSettings.default_theme,
+          default_accent: systemSettings.default_accent,
+          default_background: systemSettings.default_background,
+          announcement: systemSettings.announcement
+        };
+        sessionStorage.removeItem("announcement_dismissed");
+        applyBranding();
+        notify("系统配置已保存");
+      } catch (e) { notify(e.message); }
+    });
+    const resetBtn = $("sys-reset");
+    if (resetBtn) resetBtn.addEventListener("click", async () => {
+      try {
+        const data = await api("/api/settings", { method: "PUT", body: JSON.stringify({ settings: {
+          site_title: "Email Manager", default_theme: "linear", default_accent: "#5e6ad2",
+          default_background: "glow", announcement: "", send_max_recipients: 50,
+          send_user_hourly: 20, send_user_daily: 100, send_from_hourly: 20, send_from_daily: 100,
+          auto_register_enabled: true, auto_register_daily_cap: 0, default_forward_address: ""
+        } }) });
+        systemSettings = data.settings;
+        await loadPublicSettings();
+        await renderSettings();
+        notify("系统配置已恢复默认");
+      } catch (e) { notify(e.message); }
+    });
   }
 
   // ---------- Events ----------
@@ -726,6 +945,11 @@
     } catch (e) { notify(e.message); }
   });
 
+  $("announcement-close").addEventListener("click", () => {
+    sessionStorage.setItem("announcement_dismissed", (publicSettings.announcement || "").trim());
+    $("announcement").classList.add("hidden");
+  });
+  loadPublicSettings().catch(() => {});
   refreshMe()
     .then(async (data) => { if (data.authenticated) await showApp(); })
     .catch(() => { token = ""; sessionStorage.removeItem("email_manager_token"); });
