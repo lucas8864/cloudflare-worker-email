@@ -326,11 +326,37 @@
     const attachments = data.attachments || [];
     const textBody = e.text_body || htmlToText(e.html_body);
     const body = textBody || "(此邮件没有可显示的正文，可下载原始邮件查看。)";
-    const htmlPreview = e.html_body
-      ? `<!doctype html><html><head><meta charset="utf-8">` +
-        `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">` +
-        `<base target="_blank"></head><body>${e.html_body}</body></html>`
-      : "";
+    // Inline images are referenced as cid:<content-id> and stored as
+    // attachments; swap them for data URLs so they render in the preview.
+    let htmlBody = e.html_body || "";
+    if (htmlBody.includes("cid:")) {
+      for (const a of attachments) {
+        if (!a.inline_content_id) continue;
+        const cid = String(a.inline_content_id).replace(/^<|>$/g, "");
+        if (!htmlBody.includes(`cid:${cid}`)) continue;
+        try {
+          const response = await fetch(`/api/attachments/${encodeURIComponent(a.id)}`, {
+            credentials: "same-origin",
+            headers: token ? { "authorization": `Bearer ${token}` } : {}
+          });
+          if (!response.ok) continue;
+          const blob = await response.blob();
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+          });
+          htmlBody = htmlBody.split(`cid:${cid}`).join(dataUrl);
+        } catch { /* leave the cid reference; alt text still shows */ }
+      }
+    }
+    const hasRemoteImages = /<img[^>]+src=["']https?:\/\//i.test(htmlBody);
+    const buildPreview = (allowRemote) =>
+      `<!doctype html><html><head><meta charset="utf-8">` +
+      `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:${allowRemote ? " https: http:" : ""}; style-src 'unsafe-inline'">` +
+      `<base target="_blank"><style>img{max-width:100%;height:auto}</style></head><body>${htmlBody}</body></html>`;
+    const htmlPreview = e.html_body ? buildPreview(false) : "";
     $("mail-detail").innerHTML = `
       <div class="detail-head">
         <div class="eyebrow">MESSAGE DETAIL</div>
@@ -360,6 +386,7 @@
       ${e.html_body ? `<div class="detail-actions">
         <button class="secondary" data-view-body="text">纯文本</button>
         <button class="secondary" data-view-body="html">HTML 预览</button>
+        ${hasRemoteImages ? `<button class="secondary" id="load-remote-images">显示远程图片</button>` : ""}
       </div>` : ""}
       <div class="detail-body" id="detail-text">${escapeText(body)}</div>
       ${e.html_body ? `<iframe class="detail-html hidden" id="detail-html" sandbox="" referrerpolicy="no-referrer" srcdoc="${escapeText(htmlPreview)}"></iframe>` : ""}`;
@@ -398,6 +425,16 @@
         if (frame) frame.classList.toggle("hidden", !showHtml);
       });
     });
+    const remoteButton = $("load-remote-images");
+    if (remoteButton) {
+      remoteButton.addEventListener("click", () => {
+        const frame = $("detail-html");
+        if (frame) frame.srcdoc = buildPreview(true);
+        remoteButton.remove();
+        const htmlButton = $("mail-detail").querySelector('[data-view-body="html"]');
+        if (htmlButton) htmlButton.click();
+      });
+    }
     // HTML-only mail: open straight into the rendered preview.
     if (!e.text_body && e.html_body) {
       const htmlButton = $("mail-detail").querySelector('[data-view-body="html"]');
