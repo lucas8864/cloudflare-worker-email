@@ -1,34 +1,43 @@
 {
-  "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "cloudflare-worker-email",
-  "main": "src/index.ts",
-  "compatibility_date": "2026-12-14",
-  "compatibility_flags": ["nodejs_compat"],
-  "workers_dev": true,
-  "assets": {
-    "directory": "./public",
-    "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
-  },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "email-manager-db",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
-      "migrations_dir": "migrations"
-    }
-  ],
-  "r2_buckets": [
-    {
-      "binding": "MAIL_BUCKET",
-      "bucket_name": "email-manager-storage"
-    }
-  ],
-  "vars": {
-    "APP_NAME": "Email Manager",
-    "MAX_ATTACHMENT_BYTES": "15728640"
-  },
-  "observability": {
-    "enabled": true
-  }
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "cloudflare-worker-email",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-14",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"workers_dev": true,
+	"assets": {
+		"directory": "./public",
+		"binding": "ASSETS",
+		"run_worker_first": [
+			"/api/*"
+		]
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "email-manager-db",
+			"database_id": "4f96d91a-b92a-4c1a-a4d4-460cefabc985"",
+			"migrations_dir": "migrations"
+		},
+		{
+			"binding": "email_manager_db",
+			"database_name": "email-manager-db",
+			"database_id": "4f96d91a-b92a-4c1a-a4d4-460cefabc985"
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "MAIL_BUCKET",
+			"bucket_name": "email-manager-storage"
+		}
+	],
+	"vars": {
+		"APP_NAME": "Email Manager",
+		"MAX_ATTACHMENT_BYTES": "15728640"
+	},
+	"observability": {
+		"enabled": true
+	}
 }
