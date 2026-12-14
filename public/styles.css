@@ -556,3 +556,52 @@ input[type="range"] { width:150px; accent-color:var(--accent); padding:0; border
   .setting-row .s-control { flex-wrap:wrap; }
   .setting-row input[type="text"], .setting-row input[type="email"], .setting-row input[type="url"] { width:100%; }
 }
+
+/* ---------- Mobile (bottom tab bar, touch targets) ---------- */
+@media (max-width: 680px) {
+  .app { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+  .main { order: 1; }
+  .sidebar {
+    order: 2; flex-direction: row; align-items: stretch; gap: 0;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+    border-right: 0; border-top: 1px solid var(--border); border-bottom: 0;
+    overflow: visible;
+  }
+  .brand, .sidebar-bottom, .nav-label { display: none; }
+  .sidebar nav { display: flex; flex: 1; gap: 0; }
+  .nav {
+    flex: 1 1 0; height: auto; min-height: 52px; padding: 6px 2px;
+    flex-direction: column; gap: 3px; font-size: 11px; border-radius: 8px;
+  }
+  .nav-icon svg { width: 20px; height: 20px; }
+  .topbar { padding: 8px 12px; gap: 8px; flex-wrap: wrap; height: auto; min-height: 48px; }
+  .topbar h2 { font-size: 16px; }
+  .top-actions { flex: 1; justify-content: flex-end; gap: 6px; }
+  .top-actions select { flex: 1; max-width: none; min-width: 0; }
+  button, input, select { min-height: 42px; }
+  input, select, textarea { font-size: 16px; } /* prevent iOS focus zoom */
+  .login-wrap { padding: 16px 12px calc(16px + env(safe-area-inset-bottom)); align-content: start; }
+  .login-card { width: 100%; margin-top: 6dvh; }
+  .login-tabs .tab { min-height: 40px; }
+  .stats .stat { flex: 1; min-width: 0; }
+  .toolbar { flex-direction: column; align-items: stretch; }
+  .toolbar select { width: 100%; }
+  .mail-items { max-height: none; }
+  .mail-item { min-height: 56px; }
+  .detail-actions { flex-wrap: wrap; }
+  .detail-actions button, .detail-actions .attachment { min-height: 40px; }
+  .detail-fields { grid-template-columns: 1fr; gap: 2px; }
+  .detail-fields dd { margin-bottom: 6px; overflow-wrap: anywhere; }
+  .address-form, .user-form, .rule-form { flex-direction: column; }
+  .address-form input, .user-form input, .rule-form input,
+  .address-form select, .user-form select, .rule-form select { flex: none; width: 100%; }
+  .row-actions { flex-wrap: wrap; }
+  .row-actions button, .row-actions select, .row-actions input { min-height: 40px; }
+  .settings-card { padding: 18px 16px; }
+  .seg { max-width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+  .seg button { min-height: 36px; flex: none; }
+  .settings-actions { flex-wrap: wrap; }
+  .settings-actions button { flex: 1; }
+  .toast { left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); text-align: center; }
+  .announcement { padding: 8px 12px; }
+}

@@ -105,7 +105,6 @@
       el.classList.toggle("active", el.dataset.loginTab === tab));
     $("login-form").classList.toggle("hidden", tab !== "account");
     $("bootstrap-form").classList.toggle("hidden", tab !== "bootstrap");
-    $("token-form").classList.toggle("hidden", tab !== "token");
     $("login-error").textContent = "";
   }
 
@@ -427,6 +426,9 @@
       <div class="detail-body" id="detail-text">${escapeText(body)}</div>
       ${e.html_body ? `<iframe class="detail-html hidden" id="detail-html" sandbox="" referrerpolicy="no-referrer" srcdoc="${escapeText(htmlPreview)}"></iframe>` : ""}`;
 
+    if (window.matchMedia("(max-width: 680px)").matches) {
+      $("mail-detail").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
     $("mail-detail").querySelectorAll("[data-action]").forEach((button) => {
       button.addEventListener("click", async () => {
         try {
@@ -848,18 +850,6 @@
     } catch (error) { $("login-error").textContent = error.message; }
   });
 
-  $("token-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    try {
-      await api("/api/auth/admin-token", { method: "POST",
-        body: JSON.stringify({ adminToken: $("token").value.trim() }) });
-      $("token").value = "";
-      await refreshMe();
-      if (!me) throw new Error("ADMIN_TOKEN 不正确");
-      $("login-error").textContent = "";
-      await showApp();
-    } catch (error) { $("login-error").textContent = error.message; }
-  });
 
   $("logout").addEventListener("click", () => logout());
   $("refresh").addEventListener("click", async () => {

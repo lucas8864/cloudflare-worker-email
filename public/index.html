@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <title>Email Manager</title>
   <link rel="stylesheet" href="/styles.css">
@@ -17,7 +17,6 @@
       <div class="login-tabs">
         <button type="button" class="tab active" data-login-tab="account">账户登录</button>
         <button type="button" class="tab hidden" id="bootstrap-tab" data-login-tab="bootstrap">首次初始化</button>
-        <button type="button" class="tab" data-login-tab="token">ADMIN_TOKEN</button>
       </div>
 
       <form id="login-form" class="stack-form">
@@ -29,8 +28,8 @@
       </form>
 
       <form id="bootstrap-form" class="stack-form hidden">
-        <p class="muted">尚无账户。用现有 ADMIN_TOKEN 创建第一个管理员账户，之后即可用用户名密码登录，并为其他人创建账户。</p>
-        <label for="bootstrap-token">ADMIN_TOKEN</label>
+        <p class="muted">尚无账户。用管理员访问令牌创建第一个管理员账户，之后即可用用户名密码登录，并为其他人创建账户。</p>
+        <label for="bootstrap-token">管理员访问令牌</label>
         <input id="bootstrap-token" type="password" autocomplete="off" required>
         <label for="bootstrap-username">管理员用户名</label>
         <input id="bootstrap-username" autocomplete="username" required>
@@ -41,11 +40,6 @@
         <button type="submit">创建管理员并登录</button>
       </form>
 
-      <form id="token-form" class="stack-form hidden">
-        <label for="token">管理员访问令牌</label>
-        <input id="token" type="password" autocomplete="off" placeholder="输入 ADMIN_TOKEN" required>
-        <button type="submit">以管理员身份进入</button>
-      </form>
       <small id="login-error" class="error"></small>
     </div>
   </div>
