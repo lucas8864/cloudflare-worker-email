@@ -1,29 +1,14 @@
 import type { Env, EmailRecord } from "./types";
-import { json, parseLimit, writeLog } from "./utils";
+import { json, parseLimit, writeLog, getId } from "./utils";
+import {
+  bootstrapRequired, createSession, destroySession, getPrincipal, hashPassword,
+  publicUser, timingSafeEqual, validatePassword, validateUsername, verifyPassword,
+  type Principal, type UserRow
+} from "./auth";
+import { deleteRoutingRule, syncRoutingRule } from "./cloudflare";
 
-async function timingSafeEqual(a: string, b: string): Promise<boolean> {
-  const encoder = new TextEncoder();
-  // Compare SHA-256 digests so neither length nor content short-circuits.
-  const [aDigest, bDigest] = await Promise.all([
-    crypto.subtle.digest("SHA-256", encoder.encode(a)),
-    crypto.subtle.digest("SHA-256", encoder.encode(b))
-  ]);
-  const aBytes = new Uint8Array(aDigest);
-  const bBytes = new Uint8Array(bDigest);
-  let diff = 0;
-  for (let i = 0; i < aBytes.length; i++) diff |= aBytes[i] ^ bBytes[i];
-  return diff === 0;
-}
-
-async function isAuthorized(request: Request, env: Env): Promise<boolean> {
-  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!env.ADMIN_TOKEN || !token) return false;
-  return timingSafeEqual(token, env.ADMIN_TOKEN);
-}
-
-// Best-effort brute-force brake for failed auth attempts. This is per-isolate
-// memory only; for real protection put the dashboard behind Cloudflare
-// Access and/or a WAF rate-limiting rule.
+// Best-effort brute-force brake for failed auth attempts. Per-isolate memory
+// only; for real protection also use Cloudflare Access / WAF rate limiting.
 const failedAuth = new Map<string, { count: number; resetAt: number }>();
 const FAILED_AUTH_LIMIT = 20;
 const FAILED_AUTH_WINDOW_MS = 5 * 60 * 1000;
@@ -31,13 +16,10 @@ const FAILED_AUTH_WINDOW_MS = 5 * 60 * 1000;
 function clientKey(request: Request): string {
   return request.headers.get("cf-connecting-ip") || "unknown";
 }
-
 function isAuthRateLimited(request: Request): boolean {
   const entry = failedAuth.get(clientKey(request));
-  if (!entry || Date.now() > entry.resetAt) return false;
-  return entry.count >= FAILED_AUTH_LIMIT;
+  return Boolean(entry && Date.now() <= entry.resetAt && entry.count >= FAILED_AUTH_LIMIT);
 }
-
 function recordFailedAuth(request: Request): void {
   const key = clientKey(request);
   const now = Date.now();
@@ -47,18 +29,12 @@ function recordFailedAuth(request: Request): void {
   } else {
     entry.count += 1;
   }
-  // Opportunistic cleanup so the map cannot grow unbounded.
   if (failedAuth.size > 1000) {
-    for (const [k, v] of failedAuth) {
-      if (now > v.resetAt) failedAuth.delete(k);
-    }
+    for (const [k, v] of failedAuth) if (now > v.resetAt) failedAuth.delete(k);
   }
 }
 
 function corsHeaders(request: Request): HeadersInit {
-  // Same-origin only: the admin UI is served by this Worker, so no
-  // cross-origin access is needed. Echo the Origin back only when it
-  // matches the request host.
   const origin = request.headers.get("origin");
   const headers: Record<string, string> = {
     "access-control-allow-methods": "GET,POST,PATCH,DELETE,OPTIONS",
@@ -69,35 +45,396 @@ function corsHeaders(request: Request): HeadersInit {
     try {
       if (new URL(origin).host === new URL(request.url).host) {
         headers["access-control-allow-origin"] = origin;
+        headers["access-control-allow-credentials"] = "true";
       }
-    } catch {
-      // Malformed Origin: no CORS grant.
-    }
+    } catch { /* malformed Origin: no CORS grant */ }
   }
   return headers;
+}
+
+function withCookie(response: Response, cookie: string): Response {
+  const headers = new Headers(response.headers);
+  headers.append("set-cookie", cookie);
+  return new Response(response.body, { status: response.status, headers });
+}
+
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+function normalizeEmail(value: unknown): string {
+  return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+function parseRecipients(value: unknown): string[] {
+  const list = Array.isArray(value) ? value : typeof value === "string" ? value.split(/[,;]/) : [];
+  return [...new Set(list.map((v) => normalizeEmail(v)).filter(Boolean))];
+}
+
+interface AddressRow {
+  id: string;
+  address: string;
+  enabled: number;
+  note: string | null;
+  created_at: string;
+  owner_user_id: string | null;
+  display_name: string | null;
+  forward_to: string | null;
+  routing_rule_id: string | null;
+  routing_status: string;
+  routing_error: string | null;
+  updated_at: string | null;
+  owner_username?: string | null;
+}
+
+const ADDRESS_SELECT = `SELECT a.*, u.username AS owner_username
+  FROM email_addresses a LEFT JOIN users u ON u.id = a.owner_user_id`;
+
+/** SQL fragment restricting emails to what the principal may see. Admin: all. */
+function mailScope(principal: Principal): { clause: string; values: unknown[] } {
+  if (principal.role === "admin") return { clause: "1 = 1", values: [] };
+  return {
+    clause: `lower(envelope_to) IN
+      (SELECT lower(address) FROM email_addresses WHERE owner_user_id = ?)`,
+    values: [principal.userId]
+  };
+}
+
+async function canAccessEmail(
+  env: Env, principal: Principal, envelopeTo: string
+): Promise<boolean> {
+  if (principal.role === "admin") return true;
+  const row = await env.DB.prepare(
+    "SELECT id FROM email_addresses WHERE lower(address) = lower(?) AND owner_user_id = ?"
+  ).bind(envelopeTo, principal.userId).first();
+  return Boolean(row);
+}
+
+async function getAddress(env: Env, id: string): Promise<AddressRow | null> {
+  return env.DB.prepare(`${ADDRESS_SELECT} WHERE a.id = ?`)
+    .bind(id).first<AddressRow>();
+}
+
+async function applyRoutingSync(env: Env, address: AddressRow): Promise<AddressRow> {
+  const result = await syncRoutingRule(
+    env, address.address, Boolean(address.enabled), address.routing_rule_id
+  );
+  await env.DB.prepare(
+    `UPDATE email_addresses SET routing_rule_id = ?, routing_status = ?,
+     routing_error = ?, updated_at = ? WHERE id = ?`
+  ).bind(result.ruleId, result.status, result.error, new Date().toISOString(), address.id).run();
+  return (await getAddress(env, address.id)) || address;
 }
 
 export async function handleApi(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
-  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request) });
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders(request) });
+  }
   if (path === "/api/health") return json({ ok: true, app: env.APP_NAME || "Email Manager" });
 
-  if (isAuthRateLimited(request)) {
-    return json({ error: "Too many failed attempts, try again later" }, 429);
-  }
-  if (!(await isAuthorized(request, env))) {
-    recordFailedAuth(request);
-    return json({ error: "Unauthorized" }, 401);
-  }
-
   try {
+    // ---- Auth endpoints (no session required) ----
+    if (path === "/api/auth/me" && request.method === "GET") {
+      const principal = await getPrincipal(request, env);
+      return json({
+        authenticated: Boolean(principal),
+        bootstrapRequired: await bootstrapRequired(env),
+        user: principal ? {
+          id: principal.userId, username: principal.username,
+          display_name: principal.displayName, role: principal.role,
+          kind: principal.kind
+        } : null,
+        features: {
+          sendConfigured: Boolean(env.RESEND_API_KEY),
+          routingSyncConfigured: Boolean(env.CF_API_TOKEN && env.CF_ZONE_ID)
+        }
+      });
+    }
+
+    if (path === "/api/auth/bootstrap" && request.method === "POST") {
+      if (isAuthRateLimited(request)) return json({ error: "尝试次数过多，请稍后再试" }, 429);
+      if (!(await bootstrapRequired(env))) {
+        return json({ error: "管理员账户已创建，不能重复初始化" }, 409);
+      }
+      const body = await request.json() as {
+        adminToken?: string; username?: string; password?: string; displayName?: string;
+      };
+      if (!body.adminToken || !env.ADMIN_TOKEN ||
+          !(await timingSafeEqual(body.adminToken, env.ADMIN_TOKEN))) {
+        recordFailedAuth(request);
+        return json({ error: "ADMIN_TOKEN 不正确" }, 401);
+      }
+      const username = (body.username || "").trim();
+      if (!validateUsername(username)) {
+        return json({ error: "用户名需为 3-32 位字母、数字、_ . -" }, 400);
+      }
+      if (!body.password || !validatePassword(body.password)) {
+        return json({ error: "密码至少 8 位" }, 400);
+      }
+      const { hash, salt } = await hashPassword(body.password);
+      const id = getId();
+      const now = new Date().toISOString();
+      await env.DB.prepare(
+        `INSERT INTO users (id, username, display_name, password_hash, password_salt,
+         role, enabled, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'admin', 1, ?, ?)`
+      ).bind(id, username, (body.displayName || "").slice(0, 100) || null, hash, salt, now, now).run();
+      await writeLog(env.DB, "user.bootstrap", id, username);
+      const cookie = await createSession(request, env, id);
+      return withCookie(json({
+        ok: true,
+        user: { id, username, display_name: body.displayName || null, role: "admin" }
+      }, 201), cookie);
+    }
+
+    if (path === "/api/auth/login" && request.method === "POST") {
+      if (isAuthRateLimited(request)) return json({ error: "尝试次数过多，请稍后再试" }, 429);
+      const body = await request.json() as { username?: string; password?: string };
+      const user = await env.DB.prepare(
+        "SELECT * FROM users WHERE username = ? COLLATE NOCASE"
+      ).bind((body.username || "").trim()).first<UserRow>();
+      if (!user || !user.enabled || !body.password ||
+          !(await verifyPassword(user, body.password))) {
+        recordFailedAuth(request);
+        return json({ error: "用户名或密码不正确" }, 401);
+      }
+      const cookie = await createSession(request, env, user.id);
+      return withCookie(json({ ok: true, user: publicUser(user) }), cookie);
+    }
+
+    if (path === "/api/auth/logout" && request.method === "POST") {
+      const cookie = await destroySession(request, env);
+      return withCookie(json({ ok: true }), cookie);
+    }
+
+    // ---- Everything below requires a session or ADMIN_TOKEN ----
+    const principal = await getPrincipal(request, env);
+    if (!principal) {
+      if (isAuthRateLimited(request)) return json({ error: "尝试次数过多，请稍后再试" }, 429);
+      recordFailedAuth(request);
+      return json({ error: "Unauthorized" }, 401);
+    }
+    const isAdmin = principal.role === "admin";
+    const requireAdmin = () => isAdmin ? null : json({ error: "需要管理员权限" }, 403);
+
+    // ---- Users (admin manages ALL accounts) ----
+    if (path === "/api/users" && request.method === "GET") {
+      const denied = requireAdmin(); if (denied) return denied;
+      const rows = await env.DB.prepare(
+        `SELECT u.*, COUNT(a.id) AS address_count
+         FROM users u LEFT JOIN email_addresses a ON a.owner_user_id = u.id
+         GROUP BY u.id ORDER BY u.created_at`
+      ).all<UserRow & { address_count: number }>();
+      return json({
+        users: (rows.results || []).map((u) => ({ ...publicUser(u), address_count: u.address_count }))
+      });
+    }
+
+    if (path === "/api/users" && request.method === "POST") {
+      const denied = requireAdmin(); if (denied) return denied;
+      const body = await request.json() as {
+        username?: string; password?: string; displayName?: string; role?: string;
+      };
+      const username = (body.username || "").trim();
+      if (!validateUsername(username)) return json({ error: "用户名需为 3-32 位字母、数字、_ . -" }, 400);
+      if (!body.password || !validatePassword(body.password)) return json({ error: "密码至少 8 位" }, 400);
+      const role = body.role === "admin" ? "admin" : "user";
+      const existing = await env.DB.prepare(
+        "SELECT id FROM users WHERE username = ? COLLATE NOCASE"
+      ).bind(username).first();
+      if (existing) return json({ error: "用户名已存在" }, 409);
+      const { hash, salt } = await hashPassword(body.password);
+      const id = getId();
+      const now = new Date().toISOString();
+      await env.DB.prepare(
+        `INSERT INTO users (id, username, display_name, password_hash, password_salt,
+         role, enabled, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`
+      ).bind(id, username, (body.displayName || "").slice(0, 100) || null, hash, salt, role, now, now).run();
+      await writeLog(env.DB, "user.create", id, `${username} (${role})`);
+      const user = await env.DB.prepare("SELECT * FROM users WHERE id = ?")
+        .bind(id).first<UserRow>();
+      return json({ ok: true, user: user ? publicUser(user) : null }, 201);
+    }
+
+    const userMatch = path.match(/^\/api\/users\/([0-9a-f-]+)$/i);
+    if (userMatch && request.method === "PATCH") {
+      const denied = requireAdmin(); if (denied) return denied;
+      const target = await env.DB.prepare("SELECT * FROM users WHERE id = ?")
+        .bind(userMatch[1]).first<UserRow>();
+      if (!target) return json({ error: "用户不存在" }, 404);
+      const body = await request.json() as {
+        displayName?: string; role?: string; enabled?: boolean; password?: string;
+      };
+      const role = body.role === "admin" || body.role === "user" ? body.role : target.role;
+      const enabled = typeof body.enabled === "boolean" ? (body.enabled ? 1 : 0) : target.enabled;
+      if (target.role === "admin" && (role !== "admin" || !enabled)) {
+        const admins = await env.DB.prepare(
+          "SELECT COUNT(*) AS count FROM users WHERE role = 'admin' AND enabled = 1"
+        ).first<{ count: number }>();
+        if ((admins?.count || 0) <= 1) return json({ error: "不能停用或降级最后一个管理员" }, 400);
+      }
+      let hash = target.password_hash;
+      let salt = target.password_salt;
+      if (body.password) {
+        if (!validatePassword(body.password)) return json({ error: "密码至少 8 位" }, 400);
+        ({ hash, salt } = await hashPassword(body.password));
+        // Password reset invalidates existing sessions for that user.
+        await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(target.id).run();
+      }
+      await env.DB.prepare(
+        `UPDATE users SET display_name = ?, role = ?, enabled = ?,
+         password_hash = ?, password_salt = ?, updated_at = ? WHERE id = ?`
+      ).bind(
+        body.displayName !== undefined ? body.displayName.slice(0, 100) || null : target.display_name,
+        role, enabled, hash, salt, new Date().toISOString(), target.id
+      ).run();
+      if (!enabled) {
+        await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(target.id).run();
+      }
+      await writeLog(env.DB, "user.update", target.id, target.username);
+      const user = await env.DB.prepare("SELECT * FROM users WHERE id = ?")
+        .bind(target.id).first<UserRow>();
+      return json({ ok: true, user: user ? publicUser(user) : null });
+    }
+
+    if (userMatch && request.method === "DELETE") {
+      const denied = requireAdmin(); if (denied) return denied;
+      const target = await env.DB.prepare("SELECT * FROM users WHERE id = ?")
+        .bind(userMatch[1]).first<UserRow>();
+      if (!target) return json({ error: "用户不存在" }, 404);
+      if (principal.userId === target.id) return json({ error: "不能删除当前登录账户" }, 400);
+      if (target.role === "admin") {
+        const admins = await env.DB.prepare(
+          "SELECT COUNT(*) AS count FROM users WHERE role = 'admin' AND enabled = 1"
+        ).first<{ count: number }>();
+        if ((admins?.count || 0) <= 1) return json({ error: "不能删除最后一个管理员" }, 400);
+      }
+      // Addresses and mail are kept; they become unassigned (admin-visible).
+      await env.DB.batch([
+        env.DB.prepare("UPDATE email_addresses SET owner_user_id = NULL WHERE owner_user_id = ?").bind(target.id),
+        env.DB.prepare("UPDATE sent_emails SET user_id = NULL WHERE user_id = ?").bind(target.id),
+        env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(target.id),
+        env.DB.prepare("DELETE FROM users WHERE id = ?").bind(target.id)
+      ]);
+      await writeLog(env.DB, "user.delete", target.id, target.username);
+      return json({ ok: true });
+    }
+
+    // ---- Mailbox addresses (admin sees/manages all; user sees own) ----
+    if (path === "/api/addresses" && request.method === "GET") {
+      const rows = isAdmin
+        ? await env.DB.prepare(`${ADDRESS_SELECT} ORDER BY a.address`).all<AddressRow>()
+        : await env.DB.prepare(`${ADDRESS_SELECT} WHERE a.owner_user_id = ? ORDER BY a.address`)
+            .bind(principal.userId).all<AddressRow>();
+      return json({ addresses: rows.results || [] });
+    }
+
+    if (path === "/api/addresses" && request.method === "POST") {
+      const denied = requireAdmin(); if (denied) return denied;
+      const body = await request.json() as {
+        address?: string; note?: string; displayName?: string;
+        ownerUserId?: string | null; forwardTo?: string | null;
+      };
+      const address = normalizeEmail(body.address);
+      if (!EMAIL_RE.test(address)) return json({ error: "邮箱地址格式不正确" }, 400);
+      const forwardTo = body.forwardTo ? normalizeEmail(body.forwardTo) : null;
+      if (forwardTo && !EMAIL_RE.test(forwardTo)) return json({ error: "转发地址格式不正确" }, 400);
+      if (forwardTo === address) return json({ error: "不能转发给自己" }, 400);
+      if (body.ownerUserId) {
+        const owner = await env.DB.prepare("SELECT id FROM users WHERE id = ?")
+          .bind(body.ownerUserId).first();
+        if (!owner) return json({ error: "所属用户不存在" }, 400);
+      }
+      const existing = await env.DB.prepare(
+        "SELECT id FROM email_addresses WHERE lower(address) = ?"
+      ).bind(address).first();
+      if (existing) return json({ error: "该邮箱地址已存在" }, 409);
+      const id = getId();
+      const now = new Date().toISOString();
+      await env.DB.prepare(
+        `INSERT INTO email_addresses
+         (id, address, enabled, note, created_at, owner_user_id, display_name,
+          forward_to, routing_status, updated_at)
+         VALUES (?, ?, 1, ?, ?, ?, ?, ?, 'manual', ?)`
+      ).bind(
+        id, address, (body.note || "").slice(0, 200) || null, now,
+        body.ownerUserId || null, (body.displayName || "").slice(0, 100) || null,
+        forwardTo, now
+      ).run();
+      await writeLog(env.DB, "address.create", id, address);
+      const created = await getAddress(env, id);
+      const synced = created ? await applyRoutingSync(env, created) : null;
+      return json({ ok: true, address: synced }, 201);
+    }
+
+    const addressMatch = path.match(/^\/api\/addresses\/([0-9a-f-]+)$/i);
+    if (addressMatch && request.method === "PATCH") {
+      const denied = requireAdmin(); if (denied) return denied;
+      const target = await getAddress(env, addressMatch[1]);
+      if (!target) return json({ error: "邮箱地址不存在" }, 404);
+      const body = await request.json() as {
+        note?: string; displayName?: string | null; ownerUserId?: string | null;
+        forwardTo?: string | null; enabled?: boolean;
+      };
+      const forwardTo = body.forwardTo !== undefined
+        ? (body.forwardTo ? normalizeEmail(body.forwardTo) : null)
+        : target.forward_to;
+      if (forwardTo && !EMAIL_RE.test(forwardTo)) return json({ error: "转发地址格式不正确" }, 400);
+      if (forwardTo === target.address.toLowerCase()) return json({ error: "不能转发给自己" }, 400);
+      const ownerUserId = body.ownerUserId !== undefined ? body.ownerUserId : target.owner_user_id;
+      if (ownerUserId) {
+        const owner = await env.DB.prepare("SELECT id FROM users WHERE id = ?")
+          .bind(ownerUserId).first();
+        if (!owner) return json({ error: "所属用户不存在" }, 400);
+      }
+      const enabled = typeof body.enabled === "boolean" ? (body.enabled ? 1 : 0) : target.enabled;
+      await env.DB.prepare(
+        `UPDATE email_addresses SET note = ?, display_name = ?, owner_user_id = ?,
+         forward_to = ?, enabled = ?, updated_at = ? WHERE id = ?`
+      ).bind(
+        body.note !== undefined ? body.note.slice(0, 200) || null : target.note,
+        body.displayName !== undefined ? (body.displayName || "").slice(0, 100) || null : target.display_name,
+        ownerUserId, forwardTo, enabled, new Date().toISOString(), target.id
+      ).run();
+      await writeLog(env.DB, "address.update", target.id, target.address);
+      const updated = await getAddress(env, target.id);
+      const synced = updated ? await applyRoutingSync(env, updated) : null;
+      return json({ ok: true, address: synced });
+    }
+
+    if (addressMatch && request.method === "DELETE") {
+      const denied = requireAdmin(); if (denied) return denied;
+      const target = await getAddress(env, addressMatch[1]);
+      if (!target) return json({ error: "邮箱地址不存在" }, 404);
+      const result = await deleteRoutingRule(env, target.address, target.routing_rule_id);
+      if (result.status === "error") {
+        return json({
+          error: `Cloudflare 路由规则删除失败，未删除本地地址：${result.error}`
+        }, 502);
+      }
+      await env.DB.prepare("DELETE FROM email_addresses WHERE id = ?").bind(target.id).run();
+      await writeLog(env.DB, "address.delete", target.id, target.address);
+      return json({
+        ok: true,
+        routingStatus: result.status,
+        warning: result.status === "manual"
+          ? "本地地址已删除；如曾手动创建 Email Routing 规则，请在 Cloudflare 中一并删除。"
+          : null
+      });
+    }
+
+    // ---- Stats & inbound mail (admin: all mail; user: own addresses) ----
     if (path === "/api/stats" && request.method === "GET") {
+      const scope = mailScope(principal);
+      const mailbox = normalizeEmail(url.searchParams.get("mailbox") || "");
+      const clauses = [scope.clause];
+      const values = [...scope.values];
+      if (mailbox) { clauses.push("lower(envelope_to) = ?"); values.push(mailbox); }
+      const where = clauses.join(" AND ");
       const [total, unread, today] = await Promise.all([
-        env.DB.prepare("SELECT COUNT(*) AS count FROM emails").first<{ count: number }>(),
-        env.DB.prepare("SELECT COUNT(*) AS count FROM emails WHERE status = 'unread'").first<{ count: number }>(),
-        env.DB.prepare("SELECT COUNT(*) AS count FROM emails WHERE received_at >= ?")
-          .bind(new Date(new Date().setHours(0, 0, 0, 0)).toISOString())
+        env.DB.prepare(`SELECT COUNT(*) AS count FROM emails WHERE ${where}`)
+          .bind(...values).first<{ count: number }>(),
+        env.DB.prepare(`SELECT COUNT(*) AS count FROM emails WHERE ${where} AND status = 'unread'`)
+          .bind(...values).first<{ count: number }>(),
+        env.DB.prepare(`SELECT COUNT(*) AS count FROM emails WHERE ${where} AND received_at >= ?`)
+          .bind(...values, new Date(new Date().setHours(0, 0, 0, 0)).toISOString())
           .first<{ count: number }>()
       ]);
       return json({ total: total?.count || 0, unread: unread?.count || 0, today: today?.count || 0 });
@@ -106,28 +443,28 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
     if (path === "/api/emails" && request.method === "GET") {
       const q = (url.searchParams.get("q") || "").trim().slice(0, 200);
       const status = url.searchParams.get("status");
+      const mailbox = normalizeEmail(url.searchParams.get("mailbox") || "");
       const limit = parseLimit(url.searchParams.get("limit"));
       const cursor = url.searchParams.get("before");
-      const clauses: string[] = [];
-      const values: unknown[] = [];
+      const scope = mailScope(principal);
+      const clauses = [scope.clause];
+      const values: unknown[] = [...scope.values];
+      if (mailbox) { clauses.push("lower(envelope_to) = ?"); values.push(mailbox); }
       if (q) {
         clauses.push("(subject LIKE ? OR envelope_from LIKE ? OR envelope_to LIKE ? OR text_body LIKE ?)");
-        const term = `%${q}%`;
+        const term = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
         values.push(term, term, term, term);
       }
       if (status && ["unread", "read", "archived"].includes(status)) {
         clauses.push("status = ?");
         values.push(status);
       }
-      if (cursor) {
-        clauses.push("received_at < ?");
-        values.push(cursor);
-      }
-      const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+      if (cursor) { clauses.push("received_at < ?"); values.push(cursor); }
       const result = await env.DB.prepare(
         `SELECT id, message_id, envelope_from, envelope_to, header_from, subject,
           received_at, message_date, status, processing_status, size_bytes
-         FROM emails ${where} ORDER BY received_at DESC LIMIT ?`
+         FROM emails WHERE ${clauses.join(" AND ")}
+         ORDER BY received_at DESC LIMIT ?`
       ).bind(...values, limit).all();
       return json({ emails: result.results || [] });
     }
@@ -136,22 +473,49 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
     if (detailMatch && request.method === "GET") {
       const email = await env.DB.prepare("SELECT * FROM emails WHERE id = ?")
         .bind(detailMatch[1]).first<EmailRecord>();
-      if (!email) return json({ error: "Not found" }, 404);
+      if (!email || !(await canAccessEmail(env, principal, email.envelope_to))) {
+        return json({ error: "Not found" }, 404);
+      }
       const attachments = await env.DB.prepare(
         "SELECT id, filename, content_type, size_bytes, inline_content_id FROM attachments WHERE email_id = ?"
       ).bind(email.id).all();
       return json({ email, attachments: attachments.results || [] });
     }
 
+    if (detailMatch && request.method === "DELETE") {
+      const email = await env.DB.prepare("SELECT * FROM emails WHERE id = ?")
+        .bind(detailMatch[1]).first<EmailRecord>();
+      if (!email || !(await canAccessEmail(env, principal, email.envelope_to))) {
+        return json({ error: "Not found" }, 404);
+      }
+      const attachments = await env.DB.prepare(
+        "SELECT r2_key FROM attachments WHERE email_id = ?"
+      ).bind(email.id).all<{ r2_key: string }>();
+      const keys = [email.raw_key, ...(attachments.results || []).map((a) => a.r2_key)];
+      // Delete storage first; missing objects are fine. If R2 deletion
+      // throws, keep the D1 rows so the mail is not silently orphaned.
+      await Promise.all(keys.filter(Boolean).map((key) => env.MAIL_BUCKET.delete(key)));
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM attachments WHERE email_id = ?").bind(email.id),
+        env.DB.prepare("DELETE FROM emails WHERE id = ?").bind(email.id)
+      ]);
+      await writeLog(env.DB, "email.delete", email.id, email.subject);
+      return json({ ok: true });
+    }
+
     const statusMatch = path.match(/^\/api\/emails\/([0-9a-f-]+)\/status$/i);
     if (statusMatch && request.method === "PATCH") {
+      const email = await env.DB.prepare("SELECT envelope_to FROM emails WHERE id = ?")
+        .bind(statusMatch[1]).first<{ envelope_to: string }>();
+      if (!email || !(await canAccessEmail(env, principal, email.envelope_to))) {
+        return json({ error: "Not found" }, 404);
+      }
       const body = await request.json() as { status?: string };
       if (!body.status || !["unread", "read", "archived"].includes(body.status)) {
         return json({ error: "Invalid status" }, 400);
       }
-      const result = await env.DB.prepare("UPDATE emails SET status = ? WHERE id = ?")
+      await env.DB.prepare("UPDATE emails SET status = ? WHERE id = ?")
         .bind(body.status, statusMatch[1]).run();
-      if (!result.meta.changes) return json({ error: "Not found" }, 404);
       await writeLog(env.DB, "email.status", statusMatch[1], body.status);
       return json({ ok: true });
     }
@@ -159,9 +523,14 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
     const attachmentMatch = path.match(/^\/api\/attachments\/([0-9a-f-]+)$/i);
     if (attachmentMatch && request.method === "GET") {
       const row = await env.DB.prepare(
-        "SELECT filename, content_type, r2_key FROM attachments WHERE id = ?"
-      ).bind(attachmentMatch[1]).first<{ filename: string; content_type: string; r2_key: string }>();
-      if (!row) return json({ error: "Not found" }, 404);
+        `SELECT a.filename, a.content_type, a.r2_key, e.envelope_to
+         FROM attachments a JOIN emails e ON e.id = a.email_id WHERE a.id = ?`
+      ).bind(attachmentMatch[1]).first<{
+        filename: string; content_type: string; r2_key: string; envelope_to: string;
+      }>();
+      if (!row || !(await canAccessEmail(env, principal, row.envelope_to))) {
+        return json({ error: "Not found" }, 404);
+      }
       const object = await env.MAIL_BUCKET.get(row.r2_key);
       if (!object) return json({ error: "Attachment missing from storage" }, 404);
       return new Response(object.body, {
@@ -176,9 +545,12 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
 
     const rawMatch = path.match(/^\/api\/emails\/([0-9a-f-]+)\/raw$/i);
     if (rawMatch && request.method === "GET") {
-      const row = await env.DB.prepare("SELECT raw_key FROM emails WHERE id = ?")
-        .bind(rawMatch[1]).first<{ raw_key: string }>();
-      if (!row) return json({ error: "Not found" }, 404);
+      const row = await env.DB.prepare(
+        "SELECT raw_key, envelope_to FROM emails WHERE id = ?"
+      ).bind(rawMatch[1]).first<{ raw_key: string; envelope_to: string }>();
+      if (!row || !(await canAccessEmail(env, principal, row.envelope_to))) {
+        return json({ error: "Not found" }, 404);
+      }
       const object = await env.MAIL_BUCKET.get(row.raw_key);
       if (!object) return json({ error: "Raw message missing" }, 404);
       return new Response(object.body, {
@@ -191,31 +563,132 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
       });
     }
 
-    if (path === "/api/addresses" && request.method === "GET") {
-      const rows = await env.DB.prepare(
-        "SELECT id, address, enabled, note, created_at FROM email_addresses ORDER BY address"
-      ).all();
-      return json({ addresses: rows.results || [] });
-    }
+    // ---- Send / reply via Resend (admin: any address; user: own only) ----
+    if (path === "/api/send" && request.method === "POST") {
+      const body = await request.json() as {
+        fromAddress?: string; to?: string | string[]; cc?: string | string[];
+        subject?: string; text?: string; html?: string; replyToEmailId?: string;
+      };
+      const fromAddress = normalizeEmail(body.fromAddress);
+      const to = parseRecipients(body.to);
+      const cc = parseRecipients(body.cc);
+      const subject = (body.subject || "").trim().slice(0, 500);
+      const text = (body.text || "").slice(0, 200_000);
+      const html = (body.html || "").slice(0, 200_000);
+      if (!EMAIL_RE.test(fromAddress)) return json({ error: "发件地址不正确" }, 400);
+      if (!to.length || to.some((addr) => !EMAIL_RE.test(addr))) {
+        return json({ error: "收件人地址不正确" }, 400);
+      }
+      if (cc.some((addr) => !EMAIL_RE.test(addr))) return json({ error: "抄送地址不正确" }, 400);
+      if (!subject) return json({ error: "主题不能为空" }, 400);
+      if (!text && !html) return json({ error: "正文不能为空" }, 400);
 
-    if (path === "/api/addresses" && request.method === "POST") {
-      const body = await request.json() as { address?: string; note?: string };
-      const address = (body.address || "").trim().toLowerCase();
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) return json({ error: "Invalid email address" }, 400);
-      const id = crypto.randomUUID();
+      const fromRow = await env.DB.prepare(
+        `${ADDRESS_SELECT} WHERE lower(a.address) = ?`
+      ).bind(fromAddress).first<AddressRow>();
+      if (!fromRow) return json({ error: "发件地址未登记，请先在邮箱地址中创建" }, 400);
+      if (!fromRow.enabled) return json({ error: "发件地址已停用" }, 400);
+      if (!isAdmin && fromRow.owner_user_id !== principal.userId) {
+        return json({ error: "只能使用分配给自己的邮箱地址发信" }, 403);
+      }
+
+      let inReplyTo: string | null = null;
+      if (body.replyToEmailId) {
+        const original = await env.DB.prepare(
+          "SELECT message_id, envelope_to FROM emails WHERE id = ?"
+        ).bind(body.replyToEmailId).first<{ message_id: string | null; envelope_to: string }>();
+        if (!original || !(await canAccessEmail(env, principal, original.envelope_to))) {
+          return json({ error: "原邮件不存在" }, 404);
+        }
+        inReplyTo = original.message_id;
+      }
+
+      if (!env.RESEND_API_KEY) {
+        return json({
+          error: "发信未配置：请先在 Resend 验证域名，并运行 npx wrangler secret put RESEND_API_KEY 设置密钥。"
+        }, 503);
+      }
+
+      const from = fromRow.display_name
+        ? `${fromRow.display_name} <${fromRow.address}>`
+        : fromRow.address;
+      const sentId = getId();
+      const now = new Date().toISOString();
+      let providerId: string | null = null;
+      let errorMessage: string | null = null;
+      try {
+        const response = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            "authorization": `Bearer ${env.RESEND_API_KEY}`,
+            "content-type": "application/json",
+            "idempotency-key": sentId
+          },
+          body: JSON.stringify({
+            from,
+            to,
+            ...(cc.length ? { cc } : {}),
+            subject,
+            ...(text ? { text } : {}),
+            ...(html ? { html } : {}),
+            reply_to: fromRow.address,
+            ...(inReplyTo ? { headers: { "In-Reply-To": inReplyTo, "References": inReplyTo } } : {})
+          })
+        });
+        const data = await response.json().catch(() => null) as {
+          id?: string; message?: string; name?: string;
+        } | null;
+        if (!response.ok) {
+          errorMessage = data?.message || `Resend HTTP ${response.status}`;
+        } else {
+          providerId = data?.id || null;
+        }
+      } catch (error) {
+        errorMessage = error instanceof Error ? error.message : "Resend request failed";
+      }
+
       await env.DB.prepare(
-        "INSERT INTO email_addresses (id, address, note, created_at) VALUES (?, ?, ?, ?)"
-      ).bind(id, address, (body.note || "").slice(0, 200), new Date().toISOString()).run();
-      await writeLog(env.DB, "address.create", id, address);
-      return json({ ok: true, id }, 201);
+        `INSERT INTO sent_emails
+         (id, user_id, from_address, to_addresses, cc_addresses, subject, text_body,
+          html_body, provider, provider_id, status, error_message,
+          in_reply_to_email_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'resend', ?, ?, ?, ?, ?)`
+      ).bind(
+        sentId, principal.userId, fromRow.address, JSON.stringify(to),
+        cc.length ? JSON.stringify(cc) : null, subject, text || null, html || null,
+        providerId, errorMessage ? "failed" : "sent", errorMessage,
+        body.replyToEmailId || null, now
+      ).run();
+      await writeLog(env.DB, errorMessage ? "email.send_failed" : "email.send", sentId, subject);
+      if (errorMessage) return json({ error: `发送失败：${errorMessage}`, id: sentId }, 502);
+      return json({ ok: true, id: sentId, providerId }, 201);
     }
 
+    if (path === "/api/sent" && request.method === "GET") {
+      const limit = parseLimit(url.searchParams.get("limit"));
+      const mailbox = normalizeEmail(url.searchParams.get("mailbox") || "");
+      const clauses: string[] = [];
+      const values: unknown[] = [];
+      if (!isAdmin) { clauses.push("user_id = ?"); values.push(principal.userId); }
+      if (mailbox) { clauses.push("lower(from_address) = ?"); values.push(mailbox); }
+      const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+      const rows = await env.DB.prepare(
+        `SELECT id, user_id, from_address, to_addresses, cc_addresses, subject,
+          text_body, provider, provider_id, status, error_message, created_at
+         FROM sent_emails ${where} ORDER BY created_at DESC LIMIT ?`
+      ).bind(...values, limit).all();
+      return json({ sent: rows.results || [] });
+    }
+
+    // ---- Processing rules (admin only; they affect all mail) ----
     if (path === "/api/rules" && request.method === "GET") {
+      const denied = requireAdmin(); if (denied) return denied;
       const rows = await env.DB.prepare("SELECT * FROM email_rules ORDER BY created_at DESC").all();
       return json({ rules: rows.results || [] });
     }
 
     if (path === "/api/rules" && request.method === "POST") {
+      const denied = requireAdmin(); if (denied) return denied;
       const body = await request.json() as {
         name?: string; field?: string; operator?: string; value?: string; action?: string;
       };
@@ -225,20 +698,29 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
         action: ["archive", "mark_read", "block"]
       };
       if (!body.name?.trim() || !allowed.field.includes(body.field as never) ||
-          !allowed.operator.includes(body.operator as never) || !allowed.action.includes(body.action as never) ||
+          !allowed.operator.includes(body.operator as never) ||
+          !allowed.action.includes(body.action as never) ||
           !body.value?.trim()) return json({ error: "Invalid rule" }, 400);
-      const id = crypto.randomUUID();
+      const id = getId();
       await env.DB.prepare(
         `INSERT INTO email_rules (id, name, field, operator, value, action, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)`
-      ).bind(id, body.name.slice(0, 100), body.field, body.operator, body.value.slice(0, 300),
-        body.action, new Date().toISOString()).run();
+      ).bind(id, body.name.slice(0, 100), body.field, body.operator,
+        body.value.slice(0, 300), body.action, new Date().toISOString()).run();
       return json({ ok: true, id }, 201);
+    }
+
+    const ruleMatch = path.match(/^\/api\/rules\/([0-9a-f-]+)$/i);
+    if (ruleMatch && request.method === "DELETE") {
+      const denied = requireAdmin(); if (denied) return denied;
+      const result = await env.DB.prepare("DELETE FROM email_rules WHERE id = ?")
+        .bind(ruleMatch[1]).run();
+      if (!result.meta.changes) return json({ error: "Not found" }, 404);
+      return json({ ok: true });
     }
 
     return json({ error: "Not found" }, 404);
   } catch (error) {
-    // Log details server-side; never leak internal error text to clients.
     console.error("API error", error);
     return json({ error: "Internal error" }, 500);
   }

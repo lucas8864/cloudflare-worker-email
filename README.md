@@ -1,6 +1,6 @@
 # Cloudflare Worker Email
 
-基于 Cloudflare Email Routing + Workers + D1 + R2 的轻量邮件接收和 Web 管理系统。
+基于 Cloudflare Email Routing + Workers + D1 + R2 的网页版邮箱账户管理系统：多用户账户、邮箱地址管理、收信、转发、删除，以及通过 Resend 发信/回复。
 
 ## 功能
 
@@ -9,11 +9,15 @@
 - 原始 `.eml` 保存到 R2。
 - 邮件元数据、正文索引、附件索引保存到 D1。
 - 附件单独保存到 R2。
-- 管理后台支持邮件列表、搜索、详情、状态管理、原始邮件和附件下载。
-- 地址登记、基础规则配置。
-- API 使用 `ADMIN_TOKEN` Bearer Token 保护。
+- 网页版账户：用户名密码登录（PBKDF2 加盐哈希 + HttpOnly 会话 Cookie），首次用 `ADMIN_TOKEN` 初始化管理员。
+- 管理员可查看和管理全部账户、全部邮箱地址、全部收件和全部发送记录；普通用户只能看到分配给自己的地址与邮件（服务端强制隔离，包括原始邮件/附件下载和删除）。
+- 邮箱地址管理：创建/停用/删除、分配所属用户、设置转发；配置 Cloudflare API 后自动同步 Email Routing 规则。
+- 邮件列表、搜索、详情、状态管理、删除（同时删 R2 原始邮件与附件）、原始邮件和附件下载。
+- 写邮件/回复：通过 Resend API 发送，发送记录保存在 D1。
+- 基础处理规则配置。
+- `ADMIN_TOKEN` Bearer 仍可作为管理员 API 兜底凭证。
 
-> 当前版本是收件管理系统，不提供 IMAP/POP3，也不实现完整 SMTP 邮件服务器。后台暂时只展示纯文本正文，不直接执行邮件 HTML，避免邮件内容带来的 XSS 风险。
+> 这是网页版邮箱管理，不提供 IMAP/POP3，也不能用 Outlook/手机邮件 App 登录；它不是完整 SMTP 邮件服务器。后台只展示纯文本正文，不直接执行邮件 HTML，避免邮件内容带来的 XSS 风险。
 
 ## 环境要求
 
@@ -101,13 +105,37 @@ npx wrangler secret put ADMIN_TOKEN
 
 本地开发可复制 `.dev.vars.example` 为 `.dev.vars`，然后设置 `ADMIN_TOKEN`。
 
+## 6.1 网页版账户初始化与可选密钥
+
+部署并应用数据库迁移（包含 `migrations/0002_webmail.sql`）后，打开后台：
+
+1. 首次访问会显示“首次初始化”，输入现有 `ADMIN_TOKEN`，创建第一个管理员账户（用户名 + 至少 8 位密码）。
+2. 之后用用户名密码登录。管理员在“用户账户”里为其他人创建账户、停用/删除账户、重置密码；在“邮箱地址”里创建地址并分配给用户。管理员能看全部账户、全部地址、全部收件和全部发送记录；普通用户只能看自己的。
+3. `ADMIN_TOKEN` 登录入口保留作管理员兜底，不要把 Token 发给普通用户。
+
+可选密钥（按需设置，互不依赖）：
+
+```bash
+# 发信：先在 Resend 验证发件域名并按其提示配置 DKIM / SPF / DMARC DNS 记录
+npx wrangler secret put RESEND_API_KEY
+
+# 自动同步 Email Routing 规则：Token 需有目标 Zone 的 Email Routing Rules 写权限
+npx wrangler secret put CF_API_TOKEN
+npx wrangler secret put CF_ZONE_ID
+```
+
+- 未设置 `RESEND_API_KEY` 时，写邮件会返回明确的未配置错误，不会假装发送成功。
+- 未设置 `CF_API_TOKEN` / `CF_ZONE_ID` 时，地址只保存在本地并标记“待手动配置路由”，需在 Cloudflare Email Routing 中手动创建 Send to a Worker 规则。
+- 转发目标必须先在 Cloudflare Email Routing 中添加并验证（Destination addresses），未验证的地址转发会失败；转发失败不会影响邮件在系统内的保存。
+- `wrangler.jsonc` 的 `WORKER_NAME` 必须与实际 Worker 名称一致，自动同步路由规则时用它作为目标 Worker。
+
 ## 7. 本地启动
 
 ```bash
 npm run dev
 ```
 
-打开 Wrangler 输出的本地地址。输入管理员 Token 登录。
+打开 Wrangler 输出的本地地址。首次用 `.dev.vars` 里的 `ADMIN_TOKEN` 初始化管理员账户，之后用用户名密码登录。
 
 本地发送模拟邮件（另开终端）：
 
@@ -162,8 +190,9 @@ curl "https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev/api/stats" -H "Authorizatio
 4. 附件超过 `MAX_ATTACHMENT_BYTES` 时不保存附件，但原始邮件仍保留，邮件状态记为 partial。
 5. 当前规则中的 `block` 只登记规则，不会拒绝已经进入 Worker 的邮件；不要把它理解为 SMTP 层拦截。
 6. 邮件正文 HTML 不直接渲染。后续如需 HTML 预览，应增加严格的 HTML sanitizer 和隔离 iframe。
-7. 管理后台采用单管理员 Token 的 MVP 认证，API 只允许同源跨域请求，失败鉴权有基础速率限制（每 IP 5 分钟 20 次，单 isolate 内存计数，仅作兜底）。正式使用前仍应套 Cloudflare Access 或 WAF 速率限制规则，并加入审计和备份策略。
-8. 不要将本系统作为高保障邮箱服务或唯一邮件归档系统；上线前应完成备份与恢复演练。
+7. 认证为用户名密码（PBKDF2 加盐哈希）+ HttpOnly 会话 Cookie，`ADMIN_TOKEN` 为管理员兜底；失败鉴权有基础速率限制（每 IP 5 分钟 20 次，单 isolate 内存计数，仅作兜底）。正式使用前仍建议套 Cloudflare Access 或 WAF 速率限制规则，并加入审计和备份策略。
+8. 发信依赖 Resend：发件域名未验证或 DKIM/SPF/DMARC 未配好时邮件可能被拒或进垃圾箱。转发依赖 Cloudflare 已验证目标地址。两者都不是 Cloudflare 原生完整邮箱服务。
+9. 不要将本系统作为高保障邮箱服务或唯一邮件归档系统；上线前应完成备份与恢复演练。
 
 ## 目录
 
@@ -171,6 +200,8 @@ curl "https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev/api/stats" -H "Authorizatio
 src/
   index.ts
   api.ts
+  auth.ts
+  cloudflare.ts
   types.ts
   utils.ts
   email/handler.ts
@@ -180,6 +211,7 @@ public/
   app.js
 migrations/
   0001_init.sql
+  0002_webmail.sql
 wrangler.jsonc
 ```
 

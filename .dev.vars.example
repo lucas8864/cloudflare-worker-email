@@ -1,3 +1,8 @@
 # Copy to .dev.vars for local development.
 # Use a long random value. Never commit .dev.vars.
 ADMIN_TOKEN="replace-with-a-long-random-secret"
+# Optional: enables sending via Resend.
+# RESEND_API_KEY=
+# Optional: enables automatic Email Routing rule sync.
+# CF_API_TOKEN=
+# CF_ZONE_ID=

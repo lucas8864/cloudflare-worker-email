@@ -18,6 +18,7 @@ export function safeFilename(name: string): string {
 }
 
 export function parseLimit(value: string | null, fallback = 30): number {
+  if (value === null || value.trim() === "") return fallback;
   const n = Number(value);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(100, Math.max(1, Math.floor(n)));

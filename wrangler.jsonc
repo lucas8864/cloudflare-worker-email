@@ -40,6 +40,7 @@
 	],
 	"vars": {
 		"APP_NAME": "Email Manager",
+		"WORKER_NAME": "cloudflare-worker-email",
 		"MAX_ATTACHMENT_BYTES": "15728640"
 	},
 	"observability": {

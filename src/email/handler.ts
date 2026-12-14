@@ -7,6 +7,27 @@ interface InboundMessage {
   to: string;
   raw: ReadableStream<Uint8Array>;
   headers: Headers;
+  forward?: (to: string) => Promise<unknown>;
+}
+
+interface AddressConfig {
+  enabled: number;
+  forward_to: string | null;
+}
+
+async function maybeForward(
+  message: InboundMessage, env: Env, config: AddressConfig | null
+): Promise<void> {
+  const target = config?.forward_to?.trim().toLowerCase();
+  if (!target || target === message.to.trim().toLowerCase() || !message.forward) return;
+  try {
+    // Cloudflare only forwards to destination addresses verified in
+    // Email Routing. A failure here must never lose the stored copy,
+    // so it is logged and swallowed.
+    await message.forward(target);
+  } catch (error) {
+    console.error("Forward failed", message.to, "->", target, error);
+  }
 }
 
 function addressList(value: unknown): string | null {
@@ -22,6 +43,13 @@ export async function handleIncomingEmail(
   message: InboundMessage,
   env: Env
 ): Promise<void> {
+  const addressConfig = await env.DB.prepare(
+    "SELECT enabled, forward_to FROM email_addresses WHERE lower(address) = lower(?)"
+  ).bind(message.to).first<AddressConfig>();
+  // An explicitly disabled address drops mail even under a catch-all route.
+  // Unregistered addresses are still stored (admin-visible) for catch-all use.
+  if (addressConfig && !addressConfig.enabled) return;
+
   const id = getId();
   const receivedAt = new Date().toISOString();
   const rawKey = `raw/${receivedAt.slice(0, 10)}/${id}.eml`;
@@ -53,6 +81,7 @@ export async function handleIncomingEmail(
       id, message.from, message.to, receivedAt, rawKey,
       error instanceof Error ? error.message.slice(0, 1000) : "MIME parse failed"
     ).run();
+    await maybeForward(message, env, addressConfig);
     return;
   }
 
@@ -164,4 +193,6 @@ export async function handleIncomingEmail(
     await env.DB.prepare("UPDATE emails SET status = ? WHERE id = ?")
       .bind(status, id).run();
   }
+
+  await maybeForward(message, env, addressConfig);
 }

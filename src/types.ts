@@ -3,6 +3,10 @@ export interface Env {
   MAIL_BUCKET: R2Bucket;
   ASSETS: Fetcher;
   ADMIN_TOKEN: string;
+  RESEND_API_KEY?: string;
+  CF_API_TOKEN?: string;
+  CF_ZONE_ID?: string;
+  WORKER_NAME?: string;
   APP_NAME?: string;
   MAX_ATTACHMENT_BYTES?: string;
 }

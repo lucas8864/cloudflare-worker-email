@@ -9,15 +9,44 @@
 </head>
 <body>
   <div id="login" class="login-wrap">
-    <form id="login-form" class="login-card">
+    <div class="login-card">
       <div class="brand-mark">EM</div>
       <h1>Email Manager</h1>
-      <p>Cloudflare Worker 邮件管理后台</p>
-      <label for="token">管理员访问令牌</label>
-      <input id="token" type="password" autocomplete="current-password" placeholder="输入 ADMIN_TOKEN" required>
-      <button type="submit">登录</button>
+      <p>网页版邮箱账户管理</p>
+      <div class="login-tabs">
+        <button type="button" class="tab active" data-login-tab="account">账户登录</button>
+        <button type="button" class="tab hidden" id="bootstrap-tab" data-login-tab="bootstrap">首次初始化</button>
+        <button type="button" class="tab" data-login-tab="token">ADMIN_TOKEN</button>
+      </div>
+
+      <form id="login-form" class="stack-form">
+        <label for="login-username">用户名</label>
+        <input id="login-username" autocomplete="username" required>
+        <label for="login-password">密码</label>
+        <input id="login-password" type="password" autocomplete="current-password" required>
+        <button type="submit">登录</button>
+      </form>
+
+      <form id="bootstrap-form" class="stack-form hidden">
+        <p class="muted">尚无账户。用现有 ADMIN_TOKEN 创建第一个管理员账户，之后即可用用户名密码登录，并为其他人创建账户。</p>
+        <label for="bootstrap-token">ADMIN_TOKEN</label>
+        <input id="bootstrap-token" type="password" autocomplete="off" required>
+        <label for="bootstrap-username">管理员用户名</label>
+        <input id="bootstrap-username" autocomplete="username" required>
+        <label for="bootstrap-display">显示名（可选）</label>
+        <input id="bootstrap-display">
+        <label for="bootstrap-password">密码（至少 8 位）</label>
+        <input id="bootstrap-password" type="password" autocomplete="new-password" required>
+        <button type="submit">创建管理员并登录</button>
+      </form>
+
+      <form id="token-form" class="stack-form hidden">
+        <label for="token">管理员访问令牌</label>
+        <input id="token" type="password" autocomplete="off" placeholder="输入 ADMIN_TOKEN" required>
+        <button type="submit">以管理员身份进入</button>
+      </form>
       <small id="login-error" class="error"></small>
-    </form>
+    </div>
   </div>
 
   <div id="app" class="app hidden">
@@ -25,16 +54,26 @@
       <div class="brand"><span class="brand-mark">EM</span><b>Email Manager</b></div>
       <nav>
         <button class="nav active" data-view="inbox">▣ <span>收件箱</span></button>
+        <button class="nav" data-view="compose">✎ <span>写邮件</span></button>
+        <button class="nav" data-view="sent">➤ <span>已发送</span></button>
         <button class="nav" data-view="addresses">＠ <span>邮箱地址</span></button>
-        <button class="nav" data-view="rules">⚙ <span>处理规则</span></button>
+        <button class="nav admin-only hidden" data-view="users">👥 <span>用户账户</span></button>
+        <button class="nav admin-only hidden" data-view="rules">⚙ <span>处理规则</span></button>
       </nav>
-      <div class="sidebar-bottom"><span class="status-dot"></span> Worker 已连接</div>
+      <div class="sidebar-bottom">
+        <div id="current-user" class="current-user"></div>
+        <span class="status-dot"></span> Worker 已连接
+      </div>
     </aside>
 
     <main class="main">
       <header class="topbar">
-        <div><div class="eyebrow">MAIL OPERATIONS</div><h2 id="page-title">收件箱</h2></div>
-        <div class="top-actions"><button id="refresh" class="secondary">刷新</button><button id="logout" class="secondary">退出</button></div>
+        <div><div class="eyebrow">WEBMAIL</div><h2 id="page-title">收件箱</h2></div>
+        <div class="top-actions">
+          <select id="mailbox-switcher" title="邮箱切换"></select>
+          <button id="refresh" class="secondary">刷新</button>
+          <button id="logout" class="secondary">退出</button>
+        </div>
       </header>
 
       <section id="view-inbox" class="view">
@@ -53,19 +92,65 @@
         </div>
       </section>
 
+      <section id="view-compose" class="view hidden">
+        <div class="panel content-panel">
+          <h3>写邮件</h3>
+          <p class="muted" id="compose-hint">通过 Resend 发送。发件域名需先在 Resend 验证并配置 DKIM/SPF/DMARC。</p>
+          <form id="compose-form" class="compose-form">
+            <label>发件地址<select id="compose-from" required></select></label>
+            <label>收件人<input id="compose-to" placeholder="多个地址用逗号分隔" required></label>
+            <label>抄送（可选）<input id="compose-cc" placeholder="多个地址用逗号分隔"></label>
+            <label>主题<input id="compose-subject" required></label>
+            <label>正文<textarea id="compose-text" rows="12" required></textarea></label>
+            <input type="hidden" id="compose-reply-id">
+            <div><button type="submit">发送</button></div>
+          </form>
+        </div>
+      </section>
+
+      <section id="view-sent" class="view hidden">
+        <div class="panel content-panel">
+          <h3>已发送</h3>
+          <p class="muted" id="sent-hint"></p>
+          <div id="sent-list" class="simple-list"></div>
+        </div>
+      </section>
+
       <section id="view-addresses" class="view hidden">
         <div class="panel content-panel">
-          <h3>管理接收地址</h3>
-          <p class="muted">此处记录系统使用的邮箱地址。真正的收件路由仍需在 Cloudflare Email Routing 中配置。</p>
-          <form id="address-form" class="inline-form"><input id="address-input" type="email" placeholder="例如 support@your-domain.com" required><input id="address-note" placeholder="备注（可选）"><button>添加地址</button></form>
+          <h3>邮箱地址</h3>
+          <p class="muted" id="address-hint"></p>
+          <form id="address-form" class="address-form admin-only hidden">
+            <input id="address-input" type="email" placeholder="例如 support@your-domain.com" required>
+            <input id="address-display" placeholder="显示名（可选）">
+            <select id="address-owner"><option value="">未分配</option></select>
+            <input id="address-forward" type="email" placeholder="转发到（可选，需已在 Cloudflare 验证）">
+            <input id="address-note" placeholder="备注（可选）">
+            <button>创建地址</button>
+          </form>
           <div id="address-list" class="simple-list"></div>
+        </div>
+      </section>
+
+      <section id="view-users" class="view hidden">
+        <div class="panel content-panel">
+          <h3>用户账户</h3>
+          <p class="muted">管理员可查看和管理全部账户、全部邮箱地址和全部邮件；普通用户只能看到分配给自己的地址与邮件。</p>
+          <form id="user-form" class="user-form">
+            <input id="user-username" placeholder="用户名" required>
+            <input id="user-display" placeholder="显示名（可选）">
+            <input id="user-password" type="password" placeholder="初始密码（至少 8 位）" required>
+            <select id="user-role"><option value="user">普通用户</option><option value="admin">管理员</option></select>
+            <button>创建账户</button>
+          </form>
+          <div id="user-list" class="simple-list"></div>
         </div>
       </section>
 
       <section id="view-rules" class="view hidden">
         <div class="panel content-panel">
           <h3>邮件处理规则</h3>
-          <p class="muted">规则在邮件入库后执行。当前支持归档、标记已读；“阻止”仅作规则定义，不能撤回已接收邮件。</p>
+          <p class="muted">规则在邮件入库后执行，对全部邮件生效。当前支持归档、标记已读；“阻止”仅作规则定义，不能撤回已接收邮件。</p>
           <form id="rule-form" class="rule-form">
             <input id="rule-name" placeholder="规则名称" required>
             <select id="rule-field"><option value="from">发件人</option><option value="to">收件人</option><option value="subject">主题</option><option value="text">正文</option></select>
