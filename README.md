@@ -26,7 +26,7 @@
 ## 1. 安装依赖
 
 ```bash
-npm install
+npm ci
 ```
 
 ## 2. 创建 D1 数据库
@@ -162,7 +162,7 @@ curl "https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev/api/stats" -H "Authorizatio
 4. 附件超过 `MAX_ATTACHMENT_BYTES` 时不保存附件，但原始邮件仍保留，邮件状态记为 partial。
 5. 当前规则中的 `block` 只登记规则，不会拒绝已经进入 Worker 的邮件；不要把它理解为 SMTP 层拦截。
 6. 邮件正文 HTML 不直接渲染。后续如需 HTML 预览，应增加严格的 HTML sanitizer 和隔离 iframe。
-7. 管理后台采用单管理员 Token 的 MVP 认证。正式多人使用前应升级为 Cloudflare Access 或独立会话认证，并加入 CSRF、速率限制、审计和备份策略。
+7. 管理后台采用单管理员 Token 的 MVP 认证，API 只允许同源跨域请求，失败鉴权有基础速率限制（每 IP 5 分钟 20 次，单 isolate 内存计数，仅作兜底）。正式使用前仍应套 Cloudflare Access 或 WAF 速率限制规则，并加入审计和备份策略。
 8. 不要将本系统作为高保障邮箱服务或唯一邮件归档系统；上线前应完成备份与恢复演练。
 
 ## 目录

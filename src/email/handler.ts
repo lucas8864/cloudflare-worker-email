@@ -1,6 +1,6 @@
 import PostalMime from "postal-mime";
 import type { Env } from "../types";
-import { getId, safeFilename } from "../utils";
+import { asIso, getId, safeFilename } from "../utils";
 
 interface InboundMessage {
   from: string;
@@ -116,7 +116,7 @@ export async function handleIncomingEmail(
     ).bind(
       id, messageId, message.from, message.to, headerFrom, headerTo, cc, replyTo,
       parsed.subject || "(无主题)", textBody, htmlBody, receivedAt,
-      parsed.date instanceof Date ? parsed.date.toISOString() : (parsed.date ? String(parsed.date) : null),
+      asIso(parsed.date),
       rawKey, processingStatus, rawStored?.size || 0
     )
   ];

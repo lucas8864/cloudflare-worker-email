@@ -1,26 +1,95 @@
 import type { Env, EmailRecord } from "./types";
 import { json, parseLimit, writeLog } from "./utils";
 
-function isAuthorized(request: Request, env: Env): boolean {
-  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  return Boolean(env.ADMIN_TOKEN && token && token === env.ADMIN_TOKEN);
+async function timingSafeEqual(a: string, b: string): Promise<boolean> {
+  const encoder = new TextEncoder();
+  // Compare SHA-256 digests so neither length nor content short-circuits.
+  const [aDigest, bDigest] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(a)),
+    crypto.subtle.digest("SHA-256", encoder.encode(b))
+  ]);
+  const aBytes = new Uint8Array(aDigest);
+  const bBytes = new Uint8Array(bDigest);
+  let diff = 0;
+  for (let i = 0; i < aBytes.length; i++) diff |= aBytes[i] ^ bBytes[i];
+  return diff === 0;
 }
 
-function corsHeaders(): HeadersInit {
-  return {
-    "access-control-allow-origin": "*",
+async function isAuthorized(request: Request, env: Env): Promise<boolean> {
+  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  if (!env.ADMIN_TOKEN || !token) return false;
+  return timingSafeEqual(token, env.ADMIN_TOKEN);
+}
+
+// Best-effort brute-force brake for failed auth attempts. This is per-isolate
+// memory only; for real protection put the dashboard behind Cloudflare
+// Access and/or a WAF rate-limiting rule.
+const failedAuth = new Map<string, { count: number; resetAt: number }>();
+const FAILED_AUTH_LIMIT = 20;
+const FAILED_AUTH_WINDOW_MS = 5 * 60 * 1000;
+
+function clientKey(request: Request): string {
+  return request.headers.get("cf-connecting-ip") || "unknown";
+}
+
+function isAuthRateLimited(request: Request): boolean {
+  const entry = failedAuth.get(clientKey(request));
+  if (!entry || Date.now() > entry.resetAt) return false;
+  return entry.count >= FAILED_AUTH_LIMIT;
+}
+
+function recordFailedAuth(request: Request): void {
+  const key = clientKey(request);
+  const now = Date.now();
+  const entry = failedAuth.get(key);
+  if (!entry || now > entry.resetAt) {
+    failedAuth.set(key, { count: 1, resetAt: now + FAILED_AUTH_WINDOW_MS });
+  } else {
+    entry.count += 1;
+  }
+  // Opportunistic cleanup so the map cannot grow unbounded.
+  if (failedAuth.size > 1000) {
+    for (const [k, v] of failedAuth) {
+      if (now > v.resetAt) failedAuth.delete(k);
+    }
+  }
+}
+
+function corsHeaders(request: Request): HeadersInit {
+  // Same-origin only: the admin UI is served by this Worker, so no
+  // cross-origin access is needed. Echo the Origin back only when it
+  // matches the request host.
+  const origin = request.headers.get("origin");
+  const headers: Record<string, string> = {
     "access-control-allow-methods": "GET,POST,PATCH,DELETE,OPTIONS",
-    "access-control-allow-headers": "Authorization,Content-Type"
+    "access-control-allow-headers": "Authorization,Content-Type",
+    "vary": "Origin"
   };
+  if (origin) {
+    try {
+      if (new URL(origin).host === new URL(request.url).host) {
+        headers["access-control-allow-origin"] = origin;
+      }
+    } catch {
+      // Malformed Origin: no CORS grant.
+    }
+  }
+  return headers;
 }
 
 export async function handleApi(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
-  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders() });
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request) });
   if (path === "/api/health") return json({ ok: true, app: env.APP_NAME || "Email Manager" });
 
-  if (!isAuthorized(request, env)) return json({ error: "Unauthorized" }, 401);
+  if (isAuthRateLimited(request)) {
+    return json({ error: "Too many failed attempts, try again later" }, 429);
+  }
+  if (!(await isAuthorized(request, env))) {
+    recordFailedAuth(request);
+    return json({ error: "Unauthorized" }, 401);
+  }
 
   try {
     if (path === "/api/stats" && request.method === "GET") {
@@ -169,7 +238,8 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
 
     return json({ error: "Not found" }, 404);
   } catch (error) {
+    // Log details server-side; never leak internal error text to clients.
     console.error("API error", error);
-    return json({ error: error instanceof Error ? error.message : "Internal error" }, 500);
+    return json({ error: "Internal error" }, 500);
   }
 }
