@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Email Manager</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="login" class="login-wrap">
+    <form id="login-form" class="login-card">
+      <div class="brand-mark">EM</div>
+      <h1>Email Manager</h1>
+      <p>Cloudflare Worker 邮件管理后台</p>
+      <label for="token">管理员访问令牌</label>
+      <input id="token" type="password" autocomplete="current-password" placeholder="输入 ADMIN_TOKEN" required>
+      <button type="submit">登录</button>
+      <small id="login-error" class="error"></small>
+    </form>
+  </div>
+
+  <div id="app" class="app hidden">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">EM</span><b>Email Manager</b></div>
+      <nav>
+        <button class="nav active" data-view="inbox">▣ <span>收件箱</span></button>
+        <button class="nav" data-view="addresses">＠ <span>邮箱地址</span></button>
+        <button class="nav" data-view="rules">⚙ <span>处理规则</span></button>
+      </nav>
+      <div class="sidebar-bottom"><span class="status-dot"></span> Worker 已连接</div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div><div class="eyebrow">MAIL OPERATIONS</div><h2 id="page-title">收件箱</h2></div>
+        <div class="top-actions"><button id="refresh" class="secondary">刷新</button><button id="logout" class="secondary">退出</button></div>
+      </header>
+
+      <section id="view-inbox" class="view">
+        <div class="stats">
+          <article class="stat"><span>邮件总数</span><strong id="stat-total">—</strong></article>
+          <article class="stat"><span>未读邮件</span><strong id="stat-unread">—</strong></article>
+          <article class="stat"><span>今日接收</span><strong id="stat-today">—</strong></article>
+        </div>
+        <div class="toolbar">
+          <input id="search" type="search" placeholder="搜索发件人、收件人、主题或正文">
+          <select id="status-filter"><option value="">全部状态</option><option value="unread">未读</option><option value="read">已读</option><option value="archived">已归档</option></select>
+        </div>
+        <div class="mail-layout">
+          <div class="mail-list panel"><div id="mail-list" class="mail-items"><div class="empty">正在加载邮件…</div></div></div>
+          <div id="mail-detail" class="mail-detail panel"><div class="empty detail-empty">选择一封邮件查看详情</div></div>
+        </div>
+      </section>
+
+      <section id="view-addresses" class="view hidden">
+        <div class="panel content-panel">
+          <h3>管理接收地址</h3>
+          <p class="muted">此处记录系统使用的邮箱地址。真正的收件路由仍需在 Cloudflare Email Routing 中配置。</p>
+          <form id="address-form" class="inline-form"><input id="address-input" type="email" placeholder="例如 support@your-domain.com" required><input id="address-note" placeholder="备注（可选）"><button>添加地址</button></form>
+          <div id="address-list" class="simple-list"></div>
+        </div>
+      </section>
+
+      <section id="view-rules" class="view hidden">
+        <div class="panel content-panel">
+          <h3>邮件处理规则</h3>
+          <p class="muted">规则在邮件入库后执行。当前支持归档、标记已读；“阻止”仅作规则定义，不能撤回已接收邮件。</p>
+          <form id="rule-form" class="rule-form">
+            <input id="rule-name" placeholder="规则名称" required>
+            <select id="rule-field"><option value="from">发件人</option><option value="to">收件人</option><option value="subject">主题</option><option value="text">正文</option></select>
+            <select id="rule-operator"><option value="contains">包含</option><option value="equals">等于</option><option value="starts_with">开头为</option></select>
+            <input id="rule-value" placeholder="匹配内容" required>
+            <select id="rule-action"><option value="archive">自动归档</option><option value="mark_read">标记已读</option><option value="block">阻止（仅记录）</option></select>
+            <button>创建规则</button>
+          </form>
+          <div id="rule-list" class="simple-list"></div>
+        </div>
+      </section>
+      <div id="toast" class="toast" role="status"></div>
+    </main>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

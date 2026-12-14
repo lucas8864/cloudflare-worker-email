@@ -1,0 +1,165 @@
+import PostalMime from "postal-mime";
+import type { Env } from "../types";
+import { getId, safeFilename } from "../utils";
+
+interface InboundMessage {
+  from: string;
+  to: string;
+  raw: ReadableStream<Uint8Array>;
+  headers: Headers;
+}
+
+function addressList(value: unknown): string | null {
+  if (!value) return null;
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+export async function handleIncomingEmail(
+  message: InboundMessage,
+  env: Env
+): Promise<void> {
+  const id = getId();
+  const receivedAt = new Date().toISOString();
+  const rawKey = `raw/${receivedAt.slice(0, 10)}/${id}.eml`;
+
+  // Tee the incoming stream: one branch is parsed, the other is persisted as-is.
+  const [parseStream, storageStream] = message.raw.tee();
+  const maxAttachmentBytes = Number(env.MAX_ATTACHMENT_BYTES || 15 * 1024 * 1024);
+
+  const rawPut = env.MAIL_BUCKET.put(rawKey, storageStream, {
+    httpMetadata: { contentType: "message/rfc822" },
+    customMetadata: {
+      envelopeFrom: message.from.slice(0, 250),
+      envelopeTo: message.to.slice(0, 250)
+    }
+  });
+
+  let parsed: Awaited<ReturnType<typeof PostalMime.parse>>;
+  try {
+    parsed = await PostalMime.parse(parseStream);
+  } catch (error) {
+    await rawPut;
+    await env.DB.prepare(
+      `INSERT INTO emails
+       (id, envelope_from, envelope_to, received_at, raw_key, processing_status, error_message)
+       VALUES (?, ?, ?, ?, ?, 'failed', ?)`
+    ).bind(
+      id, message.from, message.to, receivedAt, rawKey,
+      error instanceof Error ? error.message.slice(0, 1000) : "MIME parse failed"
+    ).run();
+    return;
+  }
+
+  const rawStored = await rawPut;
+
+  const messageId = parsed.messageId?.trim() || null;
+  if (messageId) {
+    const existing = await env.DB.prepare(
+      "SELECT id FROM emails WHERE message_id = ? LIMIT 1"
+    ).bind(messageId).first<{ id: string }>();
+    if (existing) {
+      // The raw duplicate is retained for audit, but the index is not duplicated.
+      return;
+    }
+  }
+
+  const headerFrom = parsed.from?.address || parsed.from?.name || null;
+  const headerTo = addressList(parsed.to);
+  const cc = addressList(parsed.cc);
+  const replyTo = addressList(parsed.replyTo);
+  const textBody = parsed.text || null;
+  const htmlBody = typeof parsed.html === "string" ? parsed.html : null;
+
+  let processingStatus: "stored" | "partial" = "stored";
+  const attachmentRows: Array<{
+    id: string; filename: string; contentType: string; size: number;
+    contentId: string | null; key: string;
+  }> = [];
+
+  for (const attachment of parsed.attachments || []) {
+    const content = attachment.content;
+    const bytes = content instanceof Uint8Array
+      ? content
+      : new Uint8Array(content as ArrayBuffer);
+    const filename = safeFilename(attachment.filename || "attachment.bin");
+    if (bytes.byteLength > maxAttachmentBytes) {
+      processingStatus = "partial";
+      continue;
+    }
+
+    const attachmentId = getId();
+    const key = `attachments/${receivedAt.slice(0, 10)}/${id}/${attachmentId}-${filename}`;
+    await env.MAIL_BUCKET.put(key, bytes, {
+      httpMetadata: { contentType: attachment.mimeType || "application/octet-stream" }
+    });
+    attachmentRows.push({
+      id: attachmentId,
+      filename,
+      contentType: attachment.mimeType || "application/octet-stream",
+      size: bytes.byteLength,
+      contentId: attachment.contentId || null,
+      key
+    });
+  }
+
+  const statements: D1PreparedStatement[] = [
+    env.DB.prepare(
+      `INSERT INTO emails
+       (id, message_id, envelope_from, envelope_to, header_from, header_to, cc, reply_to,
+        subject, text_body, html_body, received_at, message_date, raw_key, status,
+        processing_status, size_bytes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unread', ?, ?)`
+    ).bind(
+      id, messageId, message.from, message.to, headerFrom, headerTo, cc, replyTo,
+      parsed.subject || "(无主题)", textBody, htmlBody, receivedAt,
+      parsed.date instanceof Date ? parsed.date.toISOString() : (parsed.date ? String(parsed.date) : null),
+      rawKey, processingStatus, rawStored?.size || 0
+    )
+  ];
+
+  for (const attachment of attachmentRows) {
+    statements.push(env.DB.prepare(
+      `INSERT INTO attachments
+       (id, email_id, filename, content_type, size_bytes, inline_content_id, r2_key, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      attachment.id, id, attachment.filename, attachment.contentType,
+      attachment.size, attachment.contentId, attachment.key, receivedAt
+    ));
+  }
+
+  await env.DB.batch(statements);
+
+  // Basic server-side rules. This MVP applies only archive/read actions;
+  // blocking after SMTP acceptance is not represented as a delivery rejection.
+  const rules = await env.DB.prepare(
+    "SELECT field, operator, value, action FROM email_rules WHERE enabled = 1"
+  ).all<{ field: string; operator: string; value: string; action: string }>();
+
+  let status: "unread" | "read" | "archived" = "unread";
+  const haystacks: Record<string, string> = {
+    from: message.from.toLowerCase(),
+    to: message.to.toLowerCase(),
+    subject: (parsed.subject || "").toLowerCase(),
+    text: (parsed.text || "").toLowerCase()
+  };
+
+  for (const rule of rules.results || []) {
+    const haystack = haystacks[rule.field] || "";
+    const needle = rule.value.toLowerCase();
+    const matched = rule.operator === "equals" ? haystack === needle
+      : rule.operator === "starts_with" ? haystack.startsWith(needle)
+      : haystack.includes(needle);
+    if (matched && rule.action === "archive") status = "archived";
+    if (matched && rule.action === "mark_read" && status === "unread") status = "read";
+  }
+
+  if (status !== "unread") {
+    await env.DB.prepare("UPDATE emails SET status = ? WHERE id = ?")
+      .bind(status, id).run();
+  }
+}
