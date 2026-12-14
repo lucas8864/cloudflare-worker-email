@@ -13,6 +13,7 @@ export interface SystemSettings {
   send_from_daily: number;
   auto_register_enabled: boolean;
   auto_register_daily_cap: number;
+  unknown_recipient_daily_cap: number;
   default_forward_address: string;
 }
 
@@ -28,7 +29,8 @@ export const SETTING_DEFAULTS: SystemSettings = {
   send_from_hourly: 20,
   send_from_daily: 100,
   auto_register_enabled: true,
-  auto_register_daily_cap: 0,
+  auto_register_daily_cap: 20,
+  unknown_recipient_daily_cap: 200,
   default_forward_address: ""
 };
 
@@ -47,7 +49,8 @@ const str = (max: number, allowEmpty = false): Validator => (value) => {
   return { ok: true, value: v };
 };
 const int = (min: number, max: number): Validator => (value) => {
-  const v = typeof value === "number" ? value : Number(value);
+  const v = typeof value === "number" ? value
+    : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
   if (!Number.isInteger(v) || v < min || v > max) {
     return { ok: false, error: `必须是 ${min}-${max} 的整数` };
   }
@@ -75,6 +78,7 @@ export const SETTING_VALIDATORS: Record<keyof SystemSettings, Validator> = {
   auto_register_enabled: (value) =>
     typeof value === "boolean" ? { ok: true, value } : { ok: false, error: "必须是布尔值" },
   auto_register_daily_cap: int(0, 10000),
+  unknown_recipient_daily_cap: int(0, 100000),
   default_forward_address: (value) => {
     if (typeof value !== "string") return { ok: false, error: "必须是文本" };
     const v = value.trim().toLowerCase();
@@ -119,11 +123,9 @@ export async function saveSettings(
     entries.push([key, result.value]);
   }
   const now = new Date().toISOString();
-  for (const [key, value] of entries) {
-    await env.DB.prepare(
-      `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
-       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
-    ).bind(key, JSON.stringify(value), now).run();
-  }
+  await env.DB.batch(entries.map(([key, value]) => env.DB.prepare(
+    `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+  ).bind(key, JSON.stringify(value), now)));
   return { settings: await getSettings(env) };
 }

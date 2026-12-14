@@ -1,7 +1,7 @@
 import type { Env, EmailRecord } from "./types";
 import { json, parseLimit, writeLog, getId } from "./utils";
 import {
-  bootstrapRequired, createSession, destroySession, getPrincipal, hashPassword,
+  bootstrapRequired, createAdminSession, createSession, destroySession, getPrincipal, hashPassword,
   publicUser, timingSafeEqual, validatePassword, validateUsername, verifyPassword,
   type Principal, type UserRow
 } from "./auth";
@@ -161,6 +161,23 @@ async function checkSendRateLimit(
   return null;
 }
 
+/** CSRF guard for cookie-authenticated state-changing requests.
+ *  Bearer-token API calls are not ambient credentials and are exempt. */
+function csrfBlocked(request: Request): boolean {
+  if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return false;
+  if (/^Bearer\s+/i.test(request.headers.get("authorization") || "")) return false;
+  const site = request.headers.get("sec-fetch-site");
+  if (site && !["same-origin", "same-site", "none"].includes(site)) return true;
+  const origin = request.headers.get("origin");
+  if (origin) {
+    try { return new URL(origin).host !== new URL(request.url).host; }
+    catch { return true; }
+  }
+  // Browsers always send Origin on fetch POST/PUT/DELETE; absence with a
+  // cookie means a non-browser client, which should use Bearer instead.
+  return Boolean(request.headers.get("cookie"));
+}
+
 export async function handleApi(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -175,6 +192,8 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
     for (const key of PUBLIC_SETTING_KEYS) pub[key] = all[key];
     return json({ settings: pub });
   }
+
+  if (csrfBlocked(request)) return json({ error: "跨站请求已被拒绝" }, 403);
 
   try {
     // ---- Auth endpoints (no session required) ----
@@ -245,6 +264,18 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
       return withCookie(json({ ok: true, user: publicUser(user) }), cookie);
     }
 
+    if (path === "/api/auth/admin-token" && request.method === "POST") {
+      if (isAuthRateLimited(request)) return json({ error: "尝试次数过多，请稍后再试" }, 429);
+      const body = await request.json() as { adminToken?: string };
+      if (!body.adminToken || !env.ADMIN_TOKEN ||
+          !(await timingSafeEqual(body.adminToken, env.ADMIN_TOKEN))) {
+        recordFailedAuth(request);
+        return json({ error: "ADMIN_TOKEN 不正确" }, 401);
+      }
+      const cookie = await createAdminSession(request, env);
+      return withCookie(json({ ok: true }), cookie);
+    }
+
     if (path === "/api/auth/logout" && request.method === "POST") {
       const cookie = await destroySession(request, env);
       return withCookie(json({ ok: true }), cookie);
@@ -274,6 +305,36 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
       const result = await saveSettings(env, body.settings);
       if ("error" in result) return json({ error: result.error }, 400);
       return json({ ok: true, settings: result.settings });
+    }
+
+    // ---- Rejected recipient addresses (admin) ----
+    if (path === "/api/rejected-addresses" && request.method === "GET") {
+      const denied = requireAdmin(); if (denied) return denied;
+      const rows = await env.DB.prepare(
+        "SELECT id, address, reason, created_at FROM rejected_addresses ORDER BY created_at DESC"
+      ).all();
+      return json({ rejected: rows.results || [] });
+    }
+    if (path === "/api/rejected-addresses" && request.method === "POST") {
+      const denied = requireAdmin(); if (denied) return denied;
+      const body = await request.json() as { address?: string; reason?: string };
+      const address = normalizeEmail(body.address);
+      if (!EMAIL_RE.test(address)) return json({ error: "邮箱地址格式不正确" }, 400);
+      await env.DB.prepare(
+        `INSERT INTO rejected_addresses (id, address, reason, created_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT(address) DO UPDATE SET reason = excluded.reason`
+      ).bind(getId(), address,
+        typeof body.reason === "string" ? body.reason.slice(0, 200) || null : null,
+        new Date().toISOString()).run();
+      await writeLog(env.DB, "address.reject", null, address);
+      return json({ ok: true }, 201);
+    }
+    const rejectedMatch = path.match(/^\/api\/rejected-addresses\/([0-9a-f-]+)$/i);
+    if (rejectedMatch && request.method === "DELETE") {
+      const denied = requireAdmin(); if (denied) return denied;
+      await env.DB.prepare("DELETE FROM rejected_addresses WHERE id = ?")
+        .bind(rejectedMatch[1]).run();
+      return json({ ok: true });
     }
 
     // ---- Users (admin manages ALL accounts) ----
@@ -420,6 +481,8 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
         body.ownerUserId || null, (body.displayName || "").slice(0, 100) || null,
         forwardTo, now
       ).run();
+      await env.DB.prepare("DELETE FROM rejected_addresses WHERE lower(address) = ?")
+        .bind(address).run().catch(() => {});
       await writeLog(env.DB, "address.create", id, address);
       const created = await getAddress(env, id);
       const synced = created ? await applyRoutingSync(env, created) : null;
@@ -475,6 +538,13 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
         }, 502);
       }
       await env.DB.prepare("DELETE FROM email_addresses WHERE id = ?").bind(target.id).run();
+      if (url.searchParams.get("reject") === "1") {
+        await env.DB.prepare(
+          `INSERT INTO rejected_addresses (id, address, reason, created_at) VALUES (?, ?, ?, ?)
+           ON CONFLICT(address) DO NOTHING`
+        ).bind(getId(), target.address.toLowerCase(), "删除地址时加入拒收名单",
+          new Date().toISOString()).run().catch(() => {});
+      }
       await writeLog(env.DB, "address.delete", target.id, target.address);
       return json({
         ok: true,

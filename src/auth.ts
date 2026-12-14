@@ -92,7 +92,7 @@ export function validatePassword(password: string): boolean {
 
 function sessionCookie(request: Request, token: string, maxAgeSeconds: number): string {
   const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
-  return `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAgeSeconds}${secure}`;
+  return `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAgeSeconds}${secure}`;
 }
 
 export async function createSession(
@@ -122,10 +122,29 @@ function readSessionToken(request: Request): string | null {
 export async function destroySession(request: Request, env: Env): Promise<string> {
   const token = readSessionToken(request);
   if (token) {
-    await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?")
-      .bind(await sha256Hex(token)).run();
+    const hash = await sha256Hex(token);
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(hash),
+      env.DB.prepare("DELETE FROM admin_sessions WHERE token_hash = ?").bind(hash)
+    ]).catch(async () => {
+      // admin_sessions may not exist before migration 0006 on first deploy.
+      await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(hash).run();
+    });
   }
   return sessionCookie(request, "", 0);
+}
+
+/** Exchange ADMIN_TOKEN for a short-lived HttpOnly admin session (12h),
+ *  so the browser never stores the raw token. */
+export async function createAdminSession(request: Request, env: Env): Promise<string> {
+  const token = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const now = new Date();
+  const ttlMs = 12 * 60 * 60 * 1000;
+  await env.DB.prepare(
+    "INSERT INTO admin_sessions (id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?)"
+  ).bind(getId(), await sha256Hex(token),
+    new Date(now.getTime() + ttlMs).toISOString(), now.toISOString()).run();
+  return sessionCookie(request, token, Math.floor(ttlMs / 1000));
 }
 
 export async function getPrincipal(request: Request, env: Env): Promise<Principal | null> {
@@ -139,6 +158,15 @@ export async function getPrincipal(request: Request, env: Env): Promise<Principa
 
   const token = readSessionToken(request);
   if (!token) return null;
+  const adminSession = await env.DB.prepare(
+    "SELECT expires_at FROM admin_sessions WHERE token_hash = ?"
+  ).bind(await sha256Hex(token)).first<{ expires_at: string }>().catch(() => null);
+  if (adminSession && new Date(adminSession.expires_at).getTime() > Date.now()) {
+    return {
+      kind: "admin-token", userId: null, username: "admin",
+      displayName: "管理员 (ADMIN_TOKEN)", role: "admin"
+    };
+  }
   const row = await env.DB.prepare(
     `SELECT u.id, u.username, u.display_name, u.role, u.enabled, s.expires_at
      FROM sessions s JOIN users u ON u.id = s.user_id

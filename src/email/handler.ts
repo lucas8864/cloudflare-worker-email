@@ -9,6 +9,7 @@ interface InboundMessage {
   raw: ReadableStream<Uint8Array>;
   headers: Headers;
   forward?: (to: string) => Promise<unknown>;
+  setReject?: (reason: string) => void;
 }
 
 interface AddressConfig {
@@ -44,20 +45,42 @@ export async function handleIncomingEmail(
   message: InboundMessage,
   env: Env
 ): Promise<void> {
+  const recipient = message.to.trim().toLowerCase();
+  const sender = message.from.trim().toLowerCase();
+
+  // Reject list first: no storage, no forwarding, SMTP-level rejection so
+  // dictionary spam to blocked addresses costs nothing.
+  const rejected = await env.DB.prepare(
+    "SELECT id FROM rejected_addresses WHERE lower(address) = ?"
+  ).bind(recipient).first().catch(() => null);
+  const blockedSender = await env.DB.prepare(
+    "SELECT id FROM blocked_senders WHERE lower(sender) IN (?, ?)"
+  ).bind(sender, sender.includes("@") ? `@${sender.split("@").pop()}` : sender)
+    .first().catch(() => null);
+  if (rejected || blockedSender) {
+    message.setReject?.("Recipient rejected");
+    return;
+  }
+
   const addressConfig = await env.DB.prepare(
     "SELECT enabled, forward_to FROM email_addresses WHERE lower(address) = lower(?)"
   ).bind(message.to).first<AddressConfig>();
-  // An explicitly disabled address drops mail even under a catch-all route.
-  if (addressConfig && !addressConfig.enabled) return;
+  // An explicitly disabled address is rejected even under a catch-all route.
+  if (addressConfig && !addressConfig.enabled) {
+    message.setReject?.("Mailbox disabled");
+    return;
+  }
 
   const id = getId();
   const receivedAt = new Date().toISOString();
+  // Effective forwarding config; for a just-auto-registered address this is
+  // the configured default. Forwarding itself happens only after the mail
+  // is stored and deduped (see end of handler), never before.
+  let effectiveConfig: AddressConfig | null = addressConfig;
 
-  // Auto-register the recipient address so it shows up in the admin mailbox
-  // list (unassigned) the first time mail arrives for it, e.g. via catch-all.
-  // Existing addresses keep their owner/forward/enabled settings untouched.
   if (!addressConfig) {
     const settings = await getSettings(env);
+    let registered = false;
     if (settings.auto_register_enabled) {
       let allowed = true;
       if (settings.auto_register_daily_cap > 0) {
@@ -69,11 +92,10 @@ export async function handleIncomingEmail(
         allowed = (row?.count || 0) < settings.auto_register_daily_cap;
       }
       if (allowed) {
-        const address = message.to.trim().toLowerCase();
         const forward = settings.default_forward_address &&
-          settings.default_forward_address !== address
+          settings.default_forward_address !== recipient
           ? settings.default_forward_address : null;
-        await env.DB.prepare(
+        const result = await env.DB.prepare(
           `INSERT INTO email_addresses
              (id, address, enabled, note, created_at, routing_status, updated_at, forward_to)
            SELECT ?, ?, 1, ?, ?, 'manual', ?, ?
@@ -81,12 +103,27 @@ export async function handleIncomingEmail(
              SELECT 1 FROM email_addresses WHERE lower(address) = lower(?)
            )`
         ).bind(
-          getId(), address, "自动发现（收到邮件时添加）", receivedAt, receivedAt,
-          forward, address
+          getId(), recipient, "自动发现（收到邮件时添加）", receivedAt, receivedAt,
+          forward, recipient
         ).run();
-        if (forward) {
-          // Forward this first mail too, using the just-registered default.
-          await maybeForward(message, env, { enabled: 1, forward_to: forward });
+        registered = (result.meta?.changes || 0) > 0;
+        if (forward) effectiveConfig = { enabled: 1, forward_to: forward };
+      }
+    }
+    if (!registered) {
+      // Unknown recipient that was not auto-registered (disabled, or the
+      // daily registration cap is hit): bound how much such mail is stored
+      // per day so catch-all spam cannot fill D1/R2. 0 = unlimited.
+      const cap = settings.unknown_recipient_daily_cap;
+      if (cap > 0) {
+        const row = await env.DB.prepare(
+          `SELECT COUNT(*) AS count FROM emails
+           WHERE substr(received_at, 1, 10) = ?
+             AND lower(envelope_to) NOT IN (SELECT lower(address) FROM email_addresses)`
+        ).bind(receivedAt.slice(0, 10)).first<{ count: number }>();
+        if ((row?.count || 0) >= cap) {
+          message.setReject?.("Too many messages to unknown recipients today");
+          return;
         }
       }
     }
@@ -120,7 +157,7 @@ export async function handleIncomingEmail(
       id, message.from, message.to, receivedAt, rawKey,
       error instanceof Error ? error.message.slice(0, 1000) : "MIME parse failed"
     ).run();
-    await maybeForward(message, env, addressConfig);
+    await maybeForward(message, env, effectiveConfig);
     return;
   }
 
@@ -253,5 +290,5 @@ export async function handleIncomingEmail(
       .bind(status, id).run();
   }
 
-  await maybeForward(message, env, addressConfig);
+  await maybeForward(message, env, effectiveConfig);
 }

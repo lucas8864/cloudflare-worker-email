@@ -1,6 +1,6 @@
 (() => {
   const $ = (id) => document.getElementById(id);
-  let token = sessionStorage.getItem("email_manager_token") || "";
+  sessionStorage.removeItem("email_manager_token");
   let me = null;
   let features = {};
   let addresses = [];
@@ -24,7 +24,6 @@
       ...options,
       credentials: "same-origin",
       headers: {
-        ...(token ? { "authorization": `Bearer ${token}` } : {}),
         ...(options.body ? { "content-type": "application/json" } : {}),
         ...(options.headers || {})
       }
@@ -231,7 +230,8 @@
               notify(address.enabled ? "地址已停用" : "地址已启用");
             } else if (button.dataset.action === "delete") {
               if (!confirm(`删除邮箱地址 ${address.address}？已有邮件不会被删除。`)) return;
-              const result = await api(`/api/addresses/${encodeURIComponent(id)}`, { method: "DELETE" });
+              const reject = confirm("同时把该地址加入拒收名单吗？加入后发往该地址的邮件会被直接拒收、不再自动登记。");
+              const result = await api(`/api/addresses/${encodeURIComponent(id)}${reject ? "?reject=1" : ""}`, { method: "DELETE" });
               notify(result.warning || "地址已删除");
             }
             await loadAddresses();
@@ -371,7 +371,6 @@
         try {
           const response = await fetch(`/api/attachments/${encodeURIComponent(a.id)}`, {
             credentials: "same-origin",
-            headers: token ? { "authorization": `Bearer ${token}` } : {}
           });
           if (!response.ok) continue;
           const blob = await response.blob();
@@ -680,7 +679,8 @@
           [["solid", "纯色"], ["gradient", "渐变"], ["glow", "光晕"]], s.default_background))}
         ${settingRow("自动登记收件地址", "Catch-all 收到新地址邮件时自动加入地址列表",
           `<button type="button" class="toggle" id="sys-auto-register" role="switch" aria-checked="${s.auto_register_enabled}"></button>`)}
-        ${settingRow("每日自动登记上限", "0 表示不限制，防止垃圾邮件刷爆地址列表", num("auto_register_daily_cap"))}
+        ${settingRow("每日自动登记上限", "默认 20，0 表示不限制", num("auto_register_daily_cap"))}
+        ${settingRow("未知收件人每日入库上限", "未登记地址邮件每天最多保存封数，超限拒收；默认 200，0 不限制", num("unknown_recipient_daily_cap"))}
         ${settingRow("自动登记默认转发", "新自动登记地址默认转发到此邮箱（需已在 Cloudflare 验证），留空不转发",
           `<input type="email" data-sys="default_forward_address" value="${escapeText(s.default_forward_address)}" placeholder="you@example.com">`)}
         ${settingRow("单封最多收件人", "To + Cc 合计", num("send_max_recipients"))}
@@ -692,6 +692,13 @@
           <button class="secondary" id="sys-reset">恢复默认</button>
           <button id="sys-save">保存系统配置</button>
         </div>
+      </div>
+      <div class="panel settings-card">
+        <h3>拒收名单</h3><p class="muted">发往这些地址的邮件会被直接拒收，不存储、不自动登记。</p>
+        <div class="settings-actions" style="justify-content:flex-start">
+          <input type="email" id="reject-input" placeholder="spam@sevblog.xyz">
+          <button class="secondary" id="reject-add">加入拒收</button>
+        </div><div id="reject-list"></div>
       </div>`;
     }
     $("settings-wrap").innerHTML = html;
@@ -761,6 +768,30 @@
         notify("系统配置已保存");
       } catch (e) { notify(e.message); }
     });
+    const rejectAdd = $("reject-add");
+    if (rejectAdd) {
+      const loadRejected = async () => {
+        const data = await api("/api/rejected-addresses");
+        $("reject-list").innerHTML = (data.rejected || []).map((r) => `
+          <div class="simple-row"><div class="row-main"><span class="row-title"><b>${escapeText(r.address)}</b></span>
+          <small>${escapeText(r.reason || "")}</small></div>
+          <div class="row-actions"><button class="danger" data-reject-del="${escapeText(r.id)}">移除</button></div></div>`).join("")
+          || '<div class="empty">拒收名单为空</div>';
+        $("reject-list").querySelectorAll("[data-reject-del]").forEach((btn) =>
+          btn.addEventListener("click", async () => {
+            await api(`/api/rejected-addresses/${btn.dataset.rejectDel}`, { method: "DELETE" });
+            await loadRejected(); notify("已移除拒收");
+          }));
+      };
+      loadRejected().catch((e) => notify(e.message));
+      rejectAdd.addEventListener("click", async () => {
+        try {
+          await api("/api/rejected-addresses", { method: "POST",
+            body: JSON.stringify({ address: $("reject-input").value.trim() }) });
+          $("reject-input").value = ""; await loadRejected(); notify("已加入拒收名单");
+        } catch (e) { notify(e.message); }
+      });
+    }
     const resetBtn = $("sys-reset");
     if (resetBtn) resetBtn.addEventListener("click", async () => {
       try {
@@ -768,7 +799,7 @@
           site_title: "Email Manager", default_theme: "linear", default_accent: "#5e6ad2",
           default_background: "glow", announcement: "", send_max_recipients: 50,
           send_user_hourly: 20, send_user_daily: 100, send_from_hourly: 20, send_from_daily: 100,
-          auto_register_enabled: true, auto_register_daily_cap: 0, default_forward_address: ""
+          auto_register_enabled: true, auto_register_daily_cap: 20, unknown_recipient_daily_cap: 200, default_forward_address: ""
         } }) });
         systemSettings = data.settings;
         await loadPublicSettings();
@@ -785,8 +816,6 @@
   $("login-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
-      token = "";
-      sessionStorage.removeItem("email_manager_token");
       await api("/api/auth/login", {
         method: "POST",
         body: JSON.stringify({
@@ -821,17 +850,15 @@
 
   $("token-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    token = $("token").value.trim();
     try {
+      await api("/api/auth/admin-token", { method: "POST",
+        body: JSON.stringify({ adminToken: $("token").value.trim() }) });
+      $("token").value = "";
       await refreshMe();
       if (!me) throw new Error("ADMIN_TOKEN 不正确");
-      sessionStorage.setItem("email_manager_token", token);
       $("login-error").textContent = "";
       await showApp();
-    } catch (error) {
-      token = "";
-      $("login-error").textContent = error.message;
-    }
+    } catch (error) { $("login-error").textContent = error.message; }
   });
 
   $("logout").addEventListener("click", () => logout());
@@ -952,5 +979,5 @@
   loadPublicSettings().catch(() => {});
   refreshMe()
     .then(async (data) => { if (data.authenticated) await showApp(); })
-    .catch(() => { token = ""; sessionStorage.removeItem("email_manager_token"); });
+    .catch(() => {});
 })();
