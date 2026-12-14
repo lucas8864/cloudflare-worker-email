@@ -47,11 +47,27 @@ export async function handleIncomingEmail(
     "SELECT enabled, forward_to FROM email_addresses WHERE lower(address) = lower(?)"
   ).bind(message.to).first<AddressConfig>();
   // An explicitly disabled address drops mail even under a catch-all route.
-  // Unregistered addresses are still stored (admin-visible) for catch-all use.
   if (addressConfig && !addressConfig.enabled) return;
 
   const id = getId();
   const receivedAt = new Date().toISOString();
+
+  // Auto-register the recipient address so it shows up in the admin mailbox
+  // list (unassigned) the first time mail arrives for it, e.g. via catch-all.
+  // Existing addresses keep their owner/forward/enabled settings untouched.
+  if (!addressConfig) {
+    const address = message.to.trim().toLowerCase();
+    await env.DB.prepare(
+      `INSERT INTO email_addresses
+         (id, address, enabled, note, created_at, routing_status, updated_at)
+       SELECT ?, ?, 1, ?, ?, 'manual', ?
+       WHERE NOT EXISTS (
+         SELECT 1 FROM email_addresses WHERE lower(address) = lower(?)
+       )`
+    ).bind(
+      getId(), address, "自动发现（收到邮件时添加）", receivedAt, receivedAt, address
+    ).run();
+  }
   const rawKey = `raw/${receivedAt.slice(0, 10)}/${id}.eml`;
 
   // Buffer the raw message first: R2 put() rejects streams without a known
