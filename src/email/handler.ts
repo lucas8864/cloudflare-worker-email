@@ -26,11 +26,13 @@ export async function handleIncomingEmail(
   const receivedAt = new Date().toISOString();
   const rawKey = `raw/${receivedAt.slice(0, 10)}/${id}.eml`;
 
-  // Tee the incoming stream: one branch is parsed, the other is persisted as-is.
-  const [parseStream, storageStream] = message.raw.tee();
+  // Buffer the raw message first: R2 put() rejects streams without a known
+  // length, and a tee() branch has none. Inbound mail is size-capped by
+  // Email Routing, so holding it in memory is acceptable here.
+  const rawBuffer = await new Response(message.raw).arrayBuffer();
   const maxAttachmentBytes = Number(env.MAX_ATTACHMENT_BYTES || 15 * 1024 * 1024);
 
-  const rawPut = env.MAIL_BUCKET.put(rawKey, storageStream, {
+  const rawPut = env.MAIL_BUCKET.put(rawKey, rawBuffer, {
     httpMetadata: { contentType: "message/rfc822" },
     customMetadata: {
       envelopeFrom: message.from.slice(0, 250),
@@ -40,7 +42,7 @@ export async function handleIncomingEmail(
 
   let parsed: Awaited<ReturnType<typeof PostalMime.parse>>;
   try {
-    parsed = await PostalMime.parse(parseStream);
+    parsed = await PostalMime.parse(rawBuffer);
   } catch (error) {
     await rawPut;
     await env.DB.prepare(
