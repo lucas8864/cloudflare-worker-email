@@ -59,12 +59,25 @@ function withCookie(response: Response, cookie: string): Response {
 }
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+// Sending abuse limits. Counts are taken from sent_emails (every recorded
+// attempt, sent or failed) so a compromised account cannot burn the Resend
+// quota or the domain's reputation. Checked before the provider call.
+const SEND_MAX_RECIPIENTS = 50;      // To + Cc per message
+const SEND_USER_HOURLY_LIMIT = 20;   // per user account
+const SEND_USER_DAILY_LIMIT = 100;
+const SEND_FROM_HOURLY_LIMIT = 20;   // per from-address (also covers ADMIN_TOKEN)
+const SEND_FROM_DAILY_LIMIT = 100;
 function normalizeEmail(value: unknown): string {
   return typeof value === "string" ? value.trim().toLowerCase() : "";
 }
 function parseRecipients(value: unknown): string[] {
   const list = Array.isArray(value) ? value : typeof value === "string" ? value.split(/[,;]/) : [];
   return [...new Set(list.map((v) => normalizeEmail(v)).filter(Boolean))];
+}
+
+function safeDecode(value: string): string | null {
+  try { return decodeURIComponent(value); } catch { return null; }
 }
 
 interface AddressRow {
@@ -120,6 +133,36 @@ async function applyRoutingSync(env: Env, address: AddressRow): Promise<AddressR
      routing_error = ?, updated_at = ? WHERE id = ?`
   ).bind(result.ruleId, result.status, result.error, new Date().toISOString(), address.id).run();
   return (await getAddress(env, address.id)) || address;
+}
+
+/** Returns an error message when a sending limit is hit, else null. */
+async function checkSendRateLimit(
+  env: Env, principal: Principal, fromAddress: string
+): Promise<string | null> {
+  const now = Date.now();
+  const hourAgo = new Date(now - 60 * 60 * 1000).toISOString();
+  const dayAgo = new Date(now - 24 * 60 * 60 * 1000).toISOString();
+  const count = async (clause: string, value: string, since: string) => {
+    const row = await env.DB.prepare(
+      `SELECT COUNT(*) AS count FROM sent_emails WHERE ${clause} AND created_at >= ?`
+    ).bind(value, since).first<{ count: number }>();
+    return row?.count || 0;
+  };
+  if (principal.userId) {
+    if (await count("user_id = ?", principal.userId, hourAgo) >= SEND_USER_HOURLY_LIMIT) {
+      return `发送过于频繁：每小时最多发送 ${SEND_USER_HOURLY_LIMIT} 封，请稍后再试`;
+    }
+    if (await count("user_id = ?", principal.userId, dayAgo) >= SEND_USER_DAILY_LIMIT) {
+      return `已达每日发送上限（${SEND_USER_DAILY_LIMIT} 封），请明天再试`;
+    }
+  }
+  if (await count("lower(from_address) = lower(?)", fromAddress, hourAgo) >= SEND_FROM_HOURLY_LIMIT) {
+    return `该发件地址发送过于频繁：每小时最多发送 ${SEND_FROM_HOURLY_LIMIT} 封，请稍后再试`;
+  }
+  if (await count("lower(from_address) = lower(?)", fromAddress, dayAgo) >= SEND_FROM_DAILY_LIMIT) {
+    return `该发件地址已达每日发送上限（${SEND_FROM_DAILY_LIMIT} 封），请明天再试`;
+  }
+  return null;
 }
 
 export async function handleApi(request: Request, env: Env): Promise<Response> {
@@ -364,10 +407,13 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
       return json({ ok: true, address: synced }, 201);
     }
 
-    const addressMatch = path.match(/^\/api\/addresses\/([0-9a-f-]+)$/i);
+    // Single path segment, not just UUIDs: backfilled auto addresses once
+    // had ids like "auto-test@example.com" and must stay manageable.
+    const addressMatch = path.match(/^\/api\/addresses\/([^/]+)$/);
+    const addressId = addressMatch ? safeDecode(addressMatch[1]) : null;
     if (addressMatch && request.method === "PATCH") {
       const denied = requireAdmin(); if (denied) return denied;
-      const target = await getAddress(env, addressMatch[1]);
+      const target = addressId ? await getAddress(env, addressId) : null;
       if (!target) return json({ error: "邮箱地址不存在" }, 404);
       const body = await request.json() as {
         note?: string; displayName?: string | null; ownerUserId?: string | null;
@@ -401,7 +447,7 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
 
     if (addressMatch && request.method === "DELETE") {
       const denied = requireAdmin(); if (denied) return denied;
-      const target = await getAddress(env, addressMatch[1]);
+      const target = addressId ? await getAddress(env, addressId) : null;
       if (!target) return json({ error: "邮箱地址不存在" }, 404);
       const result = await deleteRoutingRule(env, target.address, target.routing_rule_id);
       if (result.status === "error") {
@@ -580,6 +626,9 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
         return json({ error: "收件人地址不正确" }, 400);
       }
       if (cc.some((addr) => !EMAIL_RE.test(addr))) return json({ error: "抄送地址不正确" }, 400);
+      if (to.length + cc.length > SEND_MAX_RECIPIENTS) {
+        return json({ error: `收件人过多：每封邮件最多 ${SEND_MAX_RECIPIENTS} 个收件人（To+Cc）` }, 429);
+      }
       if (!subject) return json({ error: "主题不能为空" }, 400);
       if (!text && !html) return json({ error: "正文不能为空" }, 400);
 
@@ -602,6 +651,9 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
         }
         inReplyTo = original.message_id;
       }
+
+      const rateLimited = await checkSendRateLimit(env, principal, fromRow.address);
+      if (rateLimited) return json({ error: rateLimited }, 429);
 
       if (!env.RESEND_API_KEY) {
         return json({

@@ -56,6 +56,22 @@
     catch { return value ? [value] : []; }
   }
 
+  // Many senders ship HTML-only mail (no text/plain part). Derive readable
+  // text from the HTML so the detail view is never blank.
+  function htmlToText(html) {
+    if (!html) return "";
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    doc.querySelectorAll("script,style,head,title,meta,link").forEach((el) => el.remove());
+    doc.querySelectorAll("br").forEach((el) => el.replaceWith("\n"));
+    doc.querySelectorAll("p,div,tr,li,h1,h2,h3,h4,h5,h6,blockquote").forEach((el) => {
+      el.append("\n");
+    });
+    return (doc.body ? doc.body.textContent : "")
+      .replace(/[ \t]+\n/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  }
+
   // ---------- Auth ----------
   function showLoginTab(tab) {
     document.querySelectorAll("[data-login-tab]").forEach((el) =>
@@ -94,8 +110,10 @@
       $("compose-hint").textContent =
         "发信尚未配置：管理员需在 Resend 验证域名并设置 RESEND_API_KEY 后才能发送，现在提交会返回明确错误。";
     }
-    await loadAddresses();
+    // Users first: address rows render an owner <select> from the user list,
+    // and rendering before users load would silently unassign owners on save.
     if (isAdmin()) await loadUsers();
+    await loadAddresses();
     await Promise.all([loadStats(), loadEmails()]);
   }
 
@@ -132,6 +150,7 @@
   }
 
   async function loadAddresses() {
+    if (isAdmin() && users.length === 0) await loadUsers();
     const data = await api("/api/addresses");
     addresses = data.addresses;
     renderMailboxSwitcher();
@@ -151,6 +170,8 @@
           <select data-field="owner">
             <option value="">未分配</option>
             ${users.map((u) => `<option value="${escapeText(u.id)}" ${u.id === a.owner_user_id ? "selected" : ""}>${escapeText(u.username)}</option>`).join("")}
+            ${a.owner_user_id && !users.some((u) => u.id === a.owner_user_id)
+              ? `<option value="${escapeText(a.owner_user_id)}" selected>${escapeText(a.owner_username || "当前所属用户")}</option>` : ""}
           </select>
           <input data-field="forward" type="email" placeholder="转发到（可选）" value="${escapeText(a.forward_to || "")}">
           <button class="secondary" data-action="save">保存</button>
@@ -166,7 +187,7 @@
         button.addEventListener("click", async () => {
           try {
             if (button.dataset.action === "save") {
-              const result = await api(`/api/addresses/${id}`, {
+              const result = await api(`/api/addresses/${encodeURIComponent(id)}`, {
                 method: "PATCH",
                 body: JSON.stringify({
                   ownerUserId: row.querySelector('[data-field="owner"]').value || null,
@@ -176,13 +197,13 @@
               notify(result.address.routing_status === "error"
                 ? `已保存，但路由同步失败：${result.address.routing_error}` : "地址已更新");
             } else if (button.dataset.action === "toggle") {
-              await api(`/api/addresses/${id}`, {
+              await api(`/api/addresses/${encodeURIComponent(id)}`, {
                 method: "PATCH", body: JSON.stringify({ enabled: !address.enabled })
               });
               notify(address.enabled ? "地址已停用" : "地址已启用");
             } else if (button.dataset.action === "delete") {
               if (!confirm(`删除邮箱地址 ${address.address}？已有邮件不会被删除。`)) return;
-              const result = await api(`/api/addresses/${id}`, { method: "DELETE" });
+              const result = await api(`/api/addresses/${encodeURIComponent(id)}`, { method: "DELETE" });
               notify(result.warning || "地址已删除");
             }
             await loadAddresses();
@@ -241,7 +262,7 @@
               await api(`/api/users/${id}`, { method: "DELETE" });
               notify("账户已删除");
             }
-            await Promise.all([loadUsers(), loadAddresses()]);
+            await loadUsers(); await loadAddresses();
           } catch (e) { notify(e.message); }
         });
       });
@@ -303,7 +324,13 @@
     const data = await api(`/api/emails/${id}`);
     const e = data.email;
     const attachments = data.attachments || [];
-    const body = e.text_body || "(此邮件没有可显示的纯文本正文。为安全起见，后台不直接执行邮件 HTML。)";
+    const textBody = e.text_body || htmlToText(e.html_body);
+    const body = textBody || "(此邮件没有可显示的正文，可下载原始邮件查看。)";
+    const htmlPreview = e.html_body
+      ? `<!doctype html><html><head><meta charset="utf-8">` +
+        `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">` +
+        `<base target="_blank"></head><body>${e.html_body}</body></html>`
+      : "";
     $("mail-detail").innerHTML = `
       <div class="detail-head">
         <div class="eyebrow">MESSAGE DETAIL</div>
@@ -329,8 +356,13 @@
       <div class="attachment-list">${attachments.map((a) =>
         `<a class="attachment" href="/api/attachments/${encodeURIComponent(a.id)}" data-download data-filename="${escapeText(a.filename)}">${escapeText(a.filename)} · ${Math.ceil(a.size_bytes / 1024)} KB</a>`
       ).join("") || '<span class="muted">无附件</span>'}</div>
-      <h4>纯文本正文</h4>
-      <div class="detail-body">${escapeText(body)}</div>`;
+      <h4>正文</h4>
+      ${e.html_body ? `<div class="detail-actions">
+        <button class="secondary" data-view-body="text">纯文本</button>
+        <button class="secondary" data-view-body="html">HTML 预览</button>
+      </div>` : ""}
+      <div class="detail-body" id="detail-text">${escapeText(body)}</div>
+      ${e.html_body ? `<iframe class="detail-html hidden" id="detail-html" sandbox="" referrerpolicy="no-referrer" srcdoc="${escapeText(htmlPreview)}"></iframe>` : ""}`;
 
     $("mail-detail").querySelectorAll("[data-action]").forEach((button) => {
       button.addEventListener("click", async () => {
@@ -358,6 +390,19 @@
         } catch (err) { notify(err.message); }
       });
     });
+    $("mail-detail").querySelectorAll("[data-view-body]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const showHtml = button.dataset.viewBody === "html";
+        $("detail-text").classList.toggle("hidden", showHtml);
+        const frame = $("detail-html");
+        if (frame) frame.classList.toggle("hidden", !showHtml);
+      });
+    });
+    // HTML-only mail: open straight into the rendered preview.
+    if (!e.text_body && e.html_body) {
+      const htmlButton = $("mail-detail").querySelector('[data-view-body="html"]');
+      if (htmlButton) htmlButton.click();
+    }
     $("mail-detail").querySelectorAll("[data-download]").forEach((link) => {
       link.addEventListener("click", (event) => {
         event.preventDefault();
@@ -380,7 +425,7 @@
     const subject = email.subject || "";
     $("compose-subject").value = /^re:/i.test(subject) ? subject : `Re: ${subject}`;
     $("compose-text").value =
-      `\n\n---- 原邮件 ----\n发件人：${email.header_from || email.envelope_from}\n时间：${fmtDate(email.received_at)}\n\n${email.text_body || ""}`;
+      `\n\n---- 原邮件 ----\n发件人：${email.header_from || email.envelope_from}\n时间：${fmtDate(email.received_at)}\n\n${email.text_body || htmlToText(email.html_body)}`;
     $("compose-reply-id").value = email.id;
     $("compose-text").focus();
   }
@@ -496,8 +541,8 @@
   $("logout").addEventListener("click", () => logout());
   $("refresh").addEventListener("click", async () => {
     try {
-      await loadAddresses();
       if (isAdmin()) await loadUsers();
+      await loadAddresses();
       await Promise.all([loadStats(), loadEmails()]);
       notify("已刷新");
     } catch (e) { notify(e.message); }
@@ -519,6 +564,11 @@
 
   $("compose-form").addEventListener("submit", async (event) => {
     event.preventDefault();
+    const submitButton = $("compose-form").querySelector('button[type="submit"]');
+    if (submitButton.disabled) return;
+    submitButton.disabled = true;
+    const originalLabel = submitButton.textContent;
+    submitButton.textContent = "发送中…";
     try {
       await api("/api/send", {
         method: "POST",
@@ -537,6 +587,10 @@
       notify("邮件已发送");
       switchView("sent");
     } catch (e) { notify(e.message); }
+    finally {
+      submitButton.disabled = false;
+      submitButton.textContent = originalLabel;
+    }
   });
 
   $("address-form").addEventListener("submit", async (event) => {
@@ -573,7 +627,7 @@
         })
       });
       $("user-form").reset();
-      await Promise.all([loadUsers(), loadAddresses()]);
+      await loadUsers(); await loadAddresses();
       notify("账户已创建");
     } catch (e) { notify(e.message); }
   });

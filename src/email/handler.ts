@@ -105,11 +105,16 @@ export async function handleIncomingEmail(
 
   const messageId = parsed.messageId?.trim() || null;
   if (messageId) {
+    // Dedupe per recipient: the same mail addressed to two local mailboxes
+    // must be stored (and forwarded) for each of them.
     const existing = await env.DB.prepare(
-      "SELECT id FROM emails WHERE message_id = ? LIMIT 1"
-    ).bind(messageId).first<{ id: string }>();
+      `SELECT id FROM emails
+       WHERE message_id = ? AND lower(envelope_to) = lower(?) LIMIT 1`
+    ).bind(messageId, message.to).first<{ id: string }>();
     if (existing) {
-      // The raw duplicate is retained for audit, but the index is not duplicated.
+      // True duplicate for this recipient: drop the raw copy just written
+      // and do not forward a second time.
+      await env.MAIL_BUCKET.delete(rawKey).catch(() => {});
       return;
     }
   }
@@ -179,7 +184,22 @@ export async function handleIncomingEmail(
     ));
   }
 
-  await env.DB.batch(statements);
+  try {
+    await env.DB.batch(statements);
+  } catch (error) {
+    // Concurrent duplicate delivery can pass the check above and then hit
+    // the (recipient, message_id) unique index. That is already-processed,
+    // not a delivery failure: clean up the objects just written and return.
+    const text = error instanceof Error ? error.message : String(error);
+    if (/unique|constraint/i.test(text)) {
+      await env.MAIL_BUCKET.delete(rawKey).catch(() => {});
+      await Promise.all(
+        attachmentRows.map((a) => env.MAIL_BUCKET.delete(a.key).catch(() => {}))
+      );
+      return;
+    }
+    throw error;
+  }
 
   // Basic server-side rules. This MVP applies only archive/read actions;
   // blocking after SMTP acceptance is not represented as a delivery rejection.
