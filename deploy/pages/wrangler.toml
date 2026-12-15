@@ -1,11 +1,4 @@
 # Cloudflare Pages (advanced mode) config for the admin UI + /api.
-# Deploy the packaged output (public/ files + bundled _worker.js):
-#   npm run package
-#   npx wrangler pages deploy dist/pkg-pages --config deploy/pages/wrangler.toml
-# Or upload dist/cloudflare-worker-email-pages.zip in the Pages dashboard
-# (Create project -> Upload assets); then bind D1/R2 and set secrets in
-# the Pages project Settings instead of using this file.
-#
 # NOTE: Pages _worker.js does NOT support the email() handler. Inbound mail
 # still needs a Worker as the Email Routing "Send to a Worker" target
 # (deploy this same app as a Worker, sharing the same D1/R2).
