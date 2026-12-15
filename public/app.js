@@ -7,6 +7,9 @@
   let users = [];
   let selectedId = null;
   let mailCursor = null;
+  let listAppended = false;
+  let pollTimer = null;
+  let currentView = "inbox";
   let toastTimer;
 
   const isAdmin = () => me && me.role === "admin";
@@ -144,6 +147,25 @@
     if (isAdmin()) await loadUsers();
     await loadAddresses();
     await Promise.all([loadStats(), loadEmails()]);
+    startPolling();
+  }
+
+  // Gentle auto-refresh: every 30s while the tab is visible and the inbox
+  // is showing. Skips the list if the user paged deeper with load-more so
+  // their place is not reset; stats still update.
+  function startPolling() {
+    if (pollTimer) return;
+    const tick = async () => {
+      if (!me || document.hidden || currentView !== "inbox") return;
+      try {
+        await loadStats();
+        if (!listAppended) await loadEmails();
+      } catch { /* transient; next tick retries */ }
+    };
+    pollTimer = setInterval(tick, 30000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) tick();
+    });
   }
 
   async function logout() {
@@ -324,7 +346,7 @@
   }
 
   async function loadEmails(append = false) {
-    if (!append) mailCursor = null;
+    if (!append) { mailCursor = null; listAppended = false; } else listAppended = true;
     const q = $("search").value.trim();
     const status = $("status-filter").value;
     const params = new URLSearchParams({ limit: "60" });
@@ -379,10 +401,22 @@
     URL.revokeObjectURL(objectUrl);
   }
 
-  async function openEmail(id) {
+  async function openEmail(id, autoRead = true) {
     selectedId = id;
     const data = await api(`/api/emails/${id}`);
     const e = data.email;
+    if (autoRead && e.status === "unread") {
+      e.status = "read";
+      api(`/api/emails/${id}/status`, {
+        method: "PATCH", body: JSON.stringify({ status: "read" })
+      }).then(() => loadStats()).catch(() => {});
+      const item = document.querySelector(`.mail-item[data-id="${CSS.escape(id)}"]`);
+      if (item) {
+        item.classList.remove("unread");
+        const dot = item.querySelector(".unread-dot");
+        if (dot) dot.remove();
+      }
+    }
     const attachments = data.attachments || [];
     const textBody = e.text_body || htmlToText(e.html_body);
     const body = textBody || "(此邮件没有可显示的正文，可下载原始邮件查看。)";
@@ -417,6 +451,7 @@
       `<base target="_blank"><style>img{max-width:100%;height:auto}</style></head><body>${htmlBody}</body></html>`;
     const htmlPreview = e.html_body ? buildPreview(false) : "";
     $("mail-detail").innerHTML = `
+      <button type="button" class="secondary detail-back" id="detail-back">← 返回列表</button>
       <div class="detail-head">
         <h3>${escapeText(e.subject || "(无主题)")}</h3>
         <div class="detail-sender">
@@ -453,9 +488,10 @@
       <div class="detail-body" id="detail-text">${escapeText(body)}</div>
       ${e.html_body ? `<iframe class="detail-html hidden" id="detail-html" sandbox="" referrerpolicy="no-referrer" srcdoc="${escapeText(htmlPreview)}"></iframe>` : ""}`;
 
-    if (window.matchMedia("(max-width: 680px)").matches) {
-      $("mail-detail").scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    $("mail-detail").classList.add("detail-open");
+    $("mail-detail").scrollTop = 0;
+    $("detail-back").addEventListener("click", () =>
+      $("mail-detail").classList.remove("detail-open"));
     $("mail-detail").querySelectorAll("[data-action]").forEach((button) => {
       button.addEventListener("click", async () => {
         try {
@@ -468,6 +504,7 @@
             if (!confirm("删除这封邮件？原始邮件和附件也会从存储中删除，不能恢复。")) return;
             await api(`/api/emails/${id}`, { method: "DELETE" });
             selectedId = null;
+            $("mail-detail").classList.remove("detail-open");
             $("mail-detail").innerHTML = '<div class="empty detail-empty">选择一封邮件查看详情</div>';
             notify("邮件已删除");
             await Promise.all([loadStats(), loadEmails()]);
@@ -478,7 +515,7 @@
           });
           notify("邮件状态已更新");
           await Promise.all([loadStats(), loadEmails()]);
-          await openEmail(id);
+          await openEmail(id, false);
         } catch (err) { notify(err.message); }
       });
     });
@@ -573,6 +610,8 @@
   }
 
   function switchView(view) {
+    currentView = view;
+    $("mail-detail").classList.remove("detail-open");
     document.querySelectorAll(".view").forEach((el) => el.classList.add("hidden"));
     $(`view-${view}`).classList.remove("hidden");
     document.querySelectorAll(".nav").forEach((el) =>

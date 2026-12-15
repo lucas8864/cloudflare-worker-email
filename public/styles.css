@@ -607,3 +607,16 @@ input[type="range"] { width:150px; accent-color:var(--accent); padding:0; border
 }
 .load-more-wrap { padding: 12px; text-align: center; }
 .load-more-wrap button { width: 100%; min-height: 40px; }
+
+/* Mobile mail detail: full-screen overlay instead of below the list */
+.detail-back { display: none; }
+@media (max-width: 680px) {
+  .mail-detail { display: none; }
+  .mail-detail.detail-open {
+    display: block; position: fixed; inset: 0; z-index: 60;
+    overflow-y: auto; border-radius: 0; border: 0;
+    padding: calc(14px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));
+    background: var(--bg-panel);
+  }
+  .detail-back { display: inline-flex; min-height: 40px; margin-bottom: 14px; }
+}
