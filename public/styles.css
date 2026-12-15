@@ -107,6 +107,9 @@ label { font-size: 12px; font-weight: 500; color: var(--text-2); }
   width: 26px; height: 26px; border-radius: 50%;
   font-size: 11px; font-weight: 600; color: rgb(var(--fg-rgb) / .92);
   user-select: none;
+  background: linear-gradient(180deg,
+    hsl(var(--avatar-hue, 230) var(--avatar-sat, 32%) var(--avatar-l1, 42%)),
+    hsl(var(--avatar-hue, 230) var(--avatar-sat, 36%) var(--avatar-l2, 32%)));
 }
 .avatar.lg { width: 34px; height: 34px; font-size: 13px; }
 .pill {
@@ -644,3 +647,11 @@ input[type="range"] { width:150px; accent-color:var(--accent); padding:0; border
   .batch-bar button, .batch-bar select, .batch-all { min-height: 40px; }
   .mail-check { width: 20px; height: 20px; }
 }
+
+/* Avatar colors follow theme lightness */
+:root[data-theme="light"] { --avatar-sat: 55%; --avatar-l1: 82%; --avatar-l2: 72%; }
+:root[data-theme="light"] .avatar { color: hsl(var(--avatar-hue, 230) 45% 28%); }
+:root[data-theme="midnight"] { --avatar-sat: 38%; --avatar-l1: 44%; --avatar-l2: 34%; }
+:root[data-theme="graphite"] { --avatar-sat: 22%; --avatar-l1: 40%; --avatar-l2: 31%; }
+:root[data-theme="forest"] { --avatar-sat: 34%; --avatar-l1: 40%; --avatar-l2: 30%; }
+:root[data-theme="plum"] { --avatar-sat: 36%; --avatar-l1: 44%; --avatar-l2: 34%; }

@@ -74,7 +74,7 @@
     const hue = hash % 360;
     const initial = [...label][0] || "?";
     return `<span class="avatar${large ? " lg" : ""}" aria-hidden="true" ` +
-      `style="background:linear-gradient(180deg,hsl(${hue} 32% 42%),hsl(${hue} 36% 32%))">${escapeText(initial.toUpperCase())}</span>`;
+      `style="--avatar-hue:${hue}">${escapeText(initial.toUpperCase())}</span>`;
   }
   function fmtTime(value) {
     if (!value) return "";
