@@ -36,6 +36,8 @@ npx wrangler deploy
 
 也可以推送到 `main` 自动部署：仓库已含 GitHub Actions，在仓库 Secrets 设置 `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID` 即可。
 
+不想拉整个仓库，也可以只用单文件 `deploy/worker/_worker.js`（界面已内嵌，收信、后台、接口全在里面）部署一个 Worker；仍需绑定 D1（`DB`）、R2（`MAIL_BUCKET`）、设置 `ADMIN_TOKEN` 并执行数据库迁移。
+
 ## Pages 部署（可选）
 
 想用 Pages 域名访问后台：部署包含 `deploy/pages/_worker.js` 的 Pages 包，在 Pages 项目里绑定与 Worker 相同的 D1（`DB`）和 R2（`MAIL_BUCKET`），设置 `ADMIN_TOKEN`。细节见 `deploy/pages/README.md`。

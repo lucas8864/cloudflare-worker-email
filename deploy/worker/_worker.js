@@ -1,3 +1,685 @@
+// public/index.html
+var public_default = '<!doctype html>\n<html lang="zh-CN">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n  <meta name="color-scheme" content="dark">\n  <title>Email Manager</title>\n  <link rel="stylesheet" href="/styles.css">\n  <script src="/appearance-init.js"></script>\n</head>\n<body>\n  <div id="login" class="login-wrap">\n    <div class="login-card">\n      <div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></div>\n      <h1 id="login-title">Email Manager</h1>\n      <p>\u7F51\u9875\u7248\u90AE\u7BB1\u8D26\u6237\u7BA1\u7406</p>\n      <div class="login-tabs">\n        <button type="button" class="tab active" data-login-tab="account">\u8D26\u6237\u767B\u5F55</button>\n        <button type="button" class="tab hidden" id="bootstrap-tab" data-login-tab="bootstrap">\u9996\u6B21\u521D\u59CB\u5316</button>\n        <button type="button" class="tab" data-login-tab="token">\u7BA1\u7406\u5458\u4EE4\u724C</button>\n      </div>\n\n      <form id="login-form" class="stack-form">\n        <label for="login-username">\u7528\u6237\u540D</label>\n        <input id="login-username" autocomplete="username" required>\n        <label for="login-password">\u5BC6\u7801</label>\n        <input id="login-password" type="password" autocomplete="current-password" required>\n        <button type="submit">\u767B\u5F55</button>\n      </form>\n\n      <form id="bootstrap-form" class="stack-form hidden">\n        <p class="muted">\u5C1A\u65E0\u8D26\u6237\u3002\u7528\u7BA1\u7406\u5458\u8BBF\u95EE\u4EE4\u724C\u521B\u5EFA\u7B2C\u4E00\u4E2A\u7BA1\u7406\u5458\u8D26\u6237\uFF0C\u4E4B\u540E\u5373\u53EF\u7528\u7528\u6237\u540D\u5BC6\u7801\u767B\u5F55\uFF0C\u5E76\u4E3A\u5176\u4ED6\u4EBA\u521B\u5EFA\u8D26\u6237\u3002</p>\n        <label for="bootstrap-token">\u7BA1\u7406\u5458\u8BBF\u95EE\u4EE4\u724C</label>\n        <input id="bootstrap-token" type="password" autocomplete="off" required>\n        <label for="bootstrap-username">\u7BA1\u7406\u5458\u7528\u6237\u540D</label>\n        <input id="bootstrap-username" autocomplete="username" required>\n        <label for="bootstrap-display">\u663E\u793A\u540D\uFF08\u53EF\u9009\uFF09</label>\n        <input id="bootstrap-display">\n        <label for="bootstrap-password">\u5BC6\u7801\uFF08\u81F3\u5C11 8 \u4F4D\uFF09</label>\n        <input id="bootstrap-password" type="password" autocomplete="new-password" required>\n        <button type="submit">\u521B\u5EFA\u7BA1\u7406\u5458\u5E76\u767B\u5F55</button>\n      </form>\n\n      <form id="token-form" class="stack-form hidden">\n        <label for="token">\u7BA1\u7406\u5458\u8BBF\u95EE\u4EE4\u724C</label>\n        <input id="token" type="password" autocomplete="off" placeholder="\u8F93\u5165\u7BA1\u7406\u5458\u4EE4\u724C" required>\n        <button type="submit">\u4EE5\u7BA1\u7406\u5458\u8EAB\u4EFD\u8FDB\u5165</button>\n      </form>\n      <small id="login-error" class="error"></small>\n    </div>\n  </div>\n\n  <div id="app" class="app hidden">\n    <aside class="sidebar">\n      <div class="brand"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><b id="brand-title">Email Manager</b></div>\n      <nav aria-label="\u4E3B\u5BFC\u822A">\n        <button class="nav" data-view="compose"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></span><span>\u5199\u90AE\u4EF6</span></button>\n        <button class="nav active" data-view="inbox"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1Z"/></svg></span><span>\u6536\u4EF6\u7BB1</span></button>\n        <button class="nav" data-view="sent"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></span><span>\u5DF2\u53D1\u9001</span></button>\n        <button class="nav" data-view="spam"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg></span><span>\u5783\u573E\u90AE\u4EF6</span></button>\n        <button class="nav" data-view="trash"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span><span>\u56DE\u6536\u7AD9</span></button>\n        <div class="nav-label">\u7BA1\u7406</div>\n        <button class="nav" data-view="addresses"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg></span><span>\u90AE\u7BB1\u5730\u5740</span></button>\n        <button class="nav admin-only hidden" data-view="users"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></span><span>\u7528\u6237\u8D26\u6237</span></button>\n        <button class="nav admin-only hidden" data-view="rules"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h13M21 18h-1"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="19" cy="18" r="2"/></svg></span><span>\u5904\u7406\u89C4\u5219</span></button>\n        <button class="nav" data-view="settings"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span><span>\u8BBE\u7F6E</span></button>\n      </nav>\n      <div class="sidebar-bottom">\n        <div id="current-user" class="current-user"></div>\n        <div class="conn"><span class="status-dot"></span>Worker \u5DF2\u8FDE\u63A5</div>\n      </div>\n    </aside>\n\n    <main class="main">\n      <header class="topbar">\n        <h2 id="page-title">\u6536\u4EF6\u7BB1</h2>\n        <div class="top-actions">\n          <select id="mailbox-switcher" title="\u90AE\u7BB1\u5207\u6362" aria-label="\u90AE\u7BB1\u5207\u6362"></select>\n          <button id="refresh" class="secondary">\u5237\u65B0</button>\n          <button id="logout" class="secondary">\u9000\u51FA</button>\n        </div>\n      </header>\n      <div id="announcement" class="announcement hidden"><span id="announcement-text"></span><button id="announcement-close" aria-label="\u5173\u95ED\u516C\u544A">\u2715</button></div>\n\n      <section id="view-inbox" class="view">\n        <div class="stats">\n          <article class="stat"><span>\u90AE\u4EF6\u603B\u6570</span><strong id="stat-total">\u2014</strong></article>\n          <article class="stat"><span>\u672A\u8BFB\u90AE\u4EF6</span><strong id="stat-unread">\u2014</strong></article>\n          <article class="stat"><span>\u4ECA\u65E5\u63A5\u6536</span><strong id="stat-today">\u2014</strong></article>\n        </div>\n        <div class="toolbar">\n          <div class="search-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="search" type="search" aria-label="\u641C\u7D22\u90AE\u4EF6" placeholder="\u641C\u7D22\u53D1\u4EF6\u4EBA\u3001\u6536\u4EF6\u4EBA\u3001\u4E3B\u9898\u6216\u6B63\u6587"></div>\n          <select id="status-filter" aria-label="\u6309\u72B6\u6001\u7B5B\u9009"><option value="">\u5168\u90E8\u72B6\u6001</option><option value="unread">\u672A\u8BFB</option><option value="read">\u5DF2\u8BFB</option><option value="archived">\u5DF2\u5F52\u6863</option><option value="spam">\u5783\u573E\u90AE\u4EF6</option><option value="trashed">\u56DE\u6536\u7AD9</option></select>\n        </div>\n\n        <div class="batch-bar" id="batch-bar">\n          <label class="batch-all"><input type="checkbox" id="batch-select-all"> \u5168\u9009</label>\n          <span id="batch-count" class="muted">\u5DF2\u9009 0 \u5C01</span>\n          <button type="button" class="secondary" data-batch="read" disabled>\u5DF2\u8BFB</button>\n          <button type="button" class="secondary" data-batch="unread" disabled>\u672A\u8BFB</button>\n          <button type="button" class="secondary" data-batch="archived" disabled>\u5F52\u6863</button>\n          <button type="button" class="secondary" data-batch="spam" disabled>\u5783\u573E\u90AE\u4EF6</button>\n          <button type="button" class="danger" data-batch="delete" disabled>\u5220\u9664</button>\n          <select id="batch-move-target" aria-label="\u8F6C\u79FB\u5230" disabled><option value="">\u8F6C\u79FB\u5230\u2026</option></select>\n          <button type="button" class="secondary" data-batch="move" disabled>\u8F6C\u79FB</button>\n          <button type="button" class="secondary hidden" data-batch="restore" disabled>\u6062\u590D</button>\n          <button type="button" class="danger hidden" data-batch="purge" disabled>\u5F7B\u5E95\u5220\u9664</button>\n        </div>\n        <p class="muted hidden" id="trash-note">\u56DE\u6536\u7AD9\u90AE\u4EF6\u4FDD\u7559 30 \u5929\uFF0C\u8D85\u671F\u81EA\u52A8\u5F7B\u5E95\u6E05\u7406\u3002</p>\n        <div class="mail-layout">\n          <div class="mail-list panel"><div id="mail-list" class="mail-items"><div class="empty">\u6B63\u5728\u52A0\u8F7D\u90AE\u4EF6\u2026</div></div></div>\n          <div id="mail-detail" class="mail-detail panel"><div class="empty detail-empty">\u9009\u62E9\u4E00\u5C01\u90AE\u4EF6\u67E5\u770B\u8BE6\u60C5</div></div>\n        </div>\n      </section>\n\n      <section id="view-compose" class="view hidden">\n        <div class="panel content-panel">\n          <h3>\u5199\u90AE\u4EF6</h3>\n          <p class="muted" id="compose-hint">\u901A\u8FC7 Resend \u53D1\u9001\u3002\u53D1\u4EF6\u57DF\u540D\u9700\u5148\u5728 Resend \u9A8C\u8BC1\u5E76\u914D\u7F6E DKIM/SPF/DMARC\u3002</p>\n          <form id="compose-form" class="compose-form">\n            <label>\u53D1\u4EF6\u5730\u5740<select id="compose-from" required></select></label>\n            <label>\u6536\u4EF6\u4EBA<input id="compose-to" placeholder="\u591A\u4E2A\u5730\u5740\u7528\u9017\u53F7\u5206\u9694" required></label>\n            <label>\u6284\u9001\uFF08\u53EF\u9009\uFF09<input id="compose-cc" placeholder="\u591A\u4E2A\u5730\u5740\u7528\u9017\u53F7\u5206\u9694"></label>\n            <label>\u4E3B\u9898<input id="compose-subject" required></label>\n            <label>\u6B63\u6587<textarea id="compose-text" rows="12" required></textarea></label>\n            <input type="hidden" id="compose-reply-id">\n            <div><button type="submit">\u53D1\u9001</button></div>\n          </form>\n        </div>\n      </section>\n\n      <section id="view-sent" class="view hidden">\n        <div class="panel content-panel">\n          <h3>\u5DF2\u53D1\u9001</h3>\n          <p class="muted" id="sent-hint"></p>\n          <div id="sent-list" class="simple-list"></div>\n        </div>\n      </section>\n\n      <section id="view-addresses" class="view hidden">\n        <div class="panel content-panel">\n          <h3>\u90AE\u7BB1\u5730\u5740</h3>\n          <p class="muted" id="address-hint"></p>\n          <form id="address-form" class="address-form admin-only hidden">\n            <input id="address-input" type="email" placeholder="\u4F8B\u5982 support@your-domain.com" required>\n            <input id="address-display" placeholder="\u663E\u793A\u540D\uFF08\u53EF\u9009\uFF09">\n            <select id="address-owner"><option value="">\u672A\u5206\u914D</option></select>\n            <input id="address-forward" type="email" placeholder="\u8F6C\u53D1\u5230\uFF08\u53EF\u9009\uFF0C\u9700\u5DF2\u5728 Cloudflare \u9A8C\u8BC1\uFF09">\n            <input id="address-note" placeholder="\u5907\u6CE8\uFF08\u53EF\u9009\uFF09">\n            <button>\u521B\u5EFA\u5730\u5740</button>\n          </form>\n          <div id="address-list" class="simple-list"></div>\n        </div>\n      </section>\n\n      <section id="view-users" class="view hidden">\n        <div class="panel content-panel">\n          <h3>\u7528\u6237\u8D26\u6237</h3>\n          <p class="muted">\u7BA1\u7406\u5458\u53EF\u67E5\u770B\u548C\u7BA1\u7406\u5168\u90E8\u8D26\u6237\u3001\u5168\u90E8\u90AE\u7BB1\u5730\u5740\u548C\u5168\u90E8\u90AE\u4EF6\uFF1B\u666E\u901A\u7528\u6237\u53EA\u80FD\u770B\u5230\u5206\u914D\u7ED9\u81EA\u5DF1\u7684\u5730\u5740\u4E0E\u90AE\u4EF6\u3002</p>\n          <form id="user-form" class="user-form">\n            <input id="user-username" placeholder="\u7528\u6237\u540D" required>\n            <input id="user-display" placeholder="\u663E\u793A\u540D\uFF08\u53EF\u9009\uFF09">\n            <input id="user-password" type="password" placeholder="\u521D\u59CB\u5BC6\u7801\uFF08\u81F3\u5C11 8 \u4F4D\uFF09" required>\n            <select id="user-role"><option value="user">\u666E\u901A\u7528\u6237</option><option value="admin">\u7BA1\u7406\u5458</option></select>\n            <button>\u521B\u5EFA\u8D26\u6237</button>\n          </form>\n          <div id="user-list" class="simple-list"></div>\n        </div>\n      </section>\n\n      <section id="view-rules" class="view hidden">\n        <div class="panel content-panel">\n          <h3>\u90AE\u4EF6\u5904\u7406\u89C4\u5219</h3>\n          <p class="muted">\u89C4\u5219\u5728\u90AE\u4EF6\u5165\u5E93\u540E\u6267\u884C\uFF0C\u5BF9\u5168\u90E8\u90AE\u4EF6\u751F\u6548\u3002\u5F53\u524D\u652F\u6301\u5F52\u6863\u3001\u6807\u8BB0\u5DF2\u8BFB\uFF1B\u201C\u963B\u6B62\u201D\u4EC5\u4F5C\u89C4\u5219\u5B9A\u4E49\uFF0C\u4E0D\u80FD\u64A4\u56DE\u5DF2\u63A5\u6536\u90AE\u4EF6\u3002</p>\n          <form id="rule-form" class="rule-form">\n            <input id="rule-name" placeholder="\u89C4\u5219\u540D\u79F0" required>\n            <select id="rule-field"><option value="from">\u53D1\u4EF6\u4EBA</option><option value="to">\u6536\u4EF6\u4EBA</option><option value="subject">\u4E3B\u9898</option><option value="text">\u6B63\u6587</option></select>\n            <select id="rule-operator"><option value="contains">\u5305\u542B</option><option value="equals">\u7B49\u4E8E</option><option value="starts_with">\u5F00\u5934\u4E3A</option></select>\n            <input id="rule-value" placeholder="\u5339\u914D\u5185\u5BB9" required>\n            <select id="rule-action"><option value="archive">\u81EA\u52A8\u5F52\u6863</option><option value="mark_read">\u6807\u8BB0\u5DF2\u8BFB</option><option value="block">\u963B\u6B62\uFF08\u4EC5\u8BB0\u5F55\uFF09</option></select>\n            <button>\u521B\u5EFA\u89C4\u5219</button>\n          </form>\n          <div id="rule-list" class="simple-list"></div>\n        </div>\n      </section>\n      <section id="view-settings" class="view hidden">\n        <div class="settings-wrap" id="settings-wrap"></div>\n      </section>\n      <div id="toast" class="toast" role="status"></div>\n    </main>\n  </div>\n  <script src="/app.js"></script>\n</body>\n</html>\n';
+
+// public/app.js
+var app_default = '(() => {\n  const $ = (id) => document.getElementById(id);\n  sessionStorage.removeItem("email_manager_token");\n  let me = null;\n  let features = {};\n  let addresses = [];\n  let users = [];\n  let selectedId = null;\n  const checkedIds = new Set();\n  let mailCursor = null;\n  let listAppended = false;\n  let pollTimer = null;\n  let currentView = "inbox";\n  let toastTimer;\n\n  const isAdmin = () => me && me.role === "admin";\n  const mailbox = () => $("mailbox-switcher").value || "";\n\n  function notify(message) {\n    const el = $("toast");\n    el.textContent = message;\n    el.classList.add("show");\n    clearTimeout(toastTimer);\n    toastTimer = setTimeout(() => el.classList.remove("show"), 3200);\n  }\n\n  async function api(path, options = {}) {\n    const response = await fetch(path, {\n      ...options,\n      credentials: "same-origin",\n      headers: {\n        ...(options.body ? { "content-type": "application/json" } : {}),\n        ...(options.headers || {})\n      }\n    });\n    const type = response.headers.get("content-type") || "";\n    if (!response.ok) {\n      const data = type.includes("json") ? await response.json() : {};\n      const error = new Error(data.error || `HTTP ${response.status}`);\n      error.status = response.status;\n      throw error;\n    }\n    return type.includes("json") ? response.json() : response;\n  }\n\n  function escapeText(value) {\n    return String(value ?? "").replace(/[&<>"\']/g, (c) => ({\n      "&": "&amp;", "<": "&lt;", ">": "&gt;", \'"\': "&quot;", "\'": "&#39;"\n    })[c]);\n  }\n\n  function fmtDate(value) {\n    if (!value) return "\u65F6\u95F4\u672A\u77E5";\n    const d = new Date(value);\n    return Number.isNaN(d.getTime()) ? value : d.toLocaleString();\n  }\n\n  function parseJsonList(value) {\n    try { const parsed = JSON.parse(value || "[]"); return Array.isArray(parsed) ? parsed : []; }\n    catch { return value ? [value] : []; }\n  }\n\n\n  // ---------- Presentation helpers ----------\n  function senderName(value) {\n    const raw = String(value || "").trim();\n    const match = raw.match(/^"?([^"<]+?)"?\\s*<[^>]+>$/);\n    return (match ? match[1].trim() : raw) || "\u672A\u77E5\u53D1\u4EF6\u4EBA";\n  }\n  function avatarHtml(name, large) {\n    const label = senderName(name);\n    let hash = 0;\n    for (const ch of label.toLowerCase()) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;\n    const hue = hash % 360;\n    const initial = [...label][0] || "?";\n    return `<span class="avatar${large ? " lg" : ""}" aria-hidden="true" ` +\n      `style="--avatar-hue:${hue}">${escapeText(initial.toUpperCase())}</span>`;\n  }\n  function fmtTime(value) {\n    if (!value) return "";\n    const d = new Date(value);\n    if (Number.isNaN(d.getTime())) return value;\n    const now = new Date();\n    const sameDay = d.toDateString() === now.toDateString();\n    if (sameDay) return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });\n    if (d.getFullYear() === now.getFullYear())\n      return d.toLocaleDateString([], { month: "numeric", day: "numeric" });\n    return d.toLocaleDateString([], { year: "numeric", month: "numeric", day: "numeric" });\n  }\n\n  // Many senders ship HTML-only mail (no text/plain part). Derive readable\n  // text from the HTML so the detail view is never blank.\n  function htmlToText(html) {\n    if (!html) return "";\n    const doc = new DOMParser().parseFromString(html, "text/html");\n    doc.querySelectorAll("script,style,head,title,meta,link").forEach((el) => el.remove());\n    doc.querySelectorAll("br").forEach((el) => el.replaceWith("\\n"));\n    doc.querySelectorAll("p,div,tr,li,h1,h2,h3,h4,h5,h6,blockquote").forEach((el) => {\n      el.append("\\n");\n    });\n    return (doc.body ? doc.body.textContent : "")\n      .replace(/[ \\t]+\\n/g, "\\n")\n      .replace(/\\n{3,}/g, "\\n\\n")\n      .trim();\n  }\n\n  // ---------- Auth ----------\n  function showLoginTab(tab) {\n    document.querySelectorAll("[data-login-tab]").forEach((el) =>\n      el.classList.toggle("active", el.dataset.loginTab === tab));\n    $("login-form").classList.toggle("hidden", tab !== "account");\n    $("bootstrap-form").classList.toggle("hidden", tab !== "bootstrap");\n    $("token-form").classList.toggle("hidden", tab !== "token");\n    $("login-error").textContent = "";\n  }\n\n  async function refreshMe() {\n    const data = await api("/api/auth/me");\n    features = data.features || {};\n    me = data.authenticated ? data.user : null;\n    $("bootstrap-tab").classList.toggle("hidden", !data.bootstrapRequired);\n    if (data.bootstrapRequired && !me) showLoginTab("bootstrap");\n    return data;\n  }\n\n  async function showApp() {\n    $("login").classList.add("hidden");\n    $("app").classList.remove("hidden");\n    document.querySelectorAll(".admin-only").forEach((el) =>\n      el.classList.toggle("hidden", !isAdmin()));\n    $("current-user").innerHTML =\n      `${avatarHtml(me.display_name || me.username)}<span class="who"><b>${escapeText(me.display_name || me.username)}</b>` +\n      `<small>${isAdmin() ? "\u7BA1\u7406\u5458" : "\u666E\u901A\u7528\u6237"}</small></span>`;\n    $("address-hint").textContent = isAdmin()\n      ? (features.routingSyncConfigured\n          ? "\u7BA1\u7406\u5458\u53EF\u7BA1\u7406\u5168\u90E8\u5730\u5740\u3002\u521B\u5EFA/\u505C\u7528/\u5220\u9664\u4F1A\u81EA\u52A8\u540C\u6B65 Cloudflare Email Routing \u89C4\u5219\uFF1B\u8F6C\u53D1\u76EE\u6807\u5FC5\u987B\u5148\u5728 Cloudflare \u4E2D\u9A8C\u8BC1\u3002"\n          : "\u7BA1\u7406\u5458\u53EF\u7BA1\u7406\u5168\u90E8\u5730\u5740\u3002\u672A\u914D\u7F6E CF_API_TOKEN / CF_ZONE_ID\uFF0C\u5730\u5740\u53EA\u4FDD\u5B58\u5728\u672C\u5730\uFF08\u72B6\u6001\uFF1A\u5F85\u624B\u52A8\u914D\u7F6E\uFF09\uFF0C\u9700\u5728 Cloudflare Email Routing \u624B\u52A8\u5EFA Send to a Worker \u89C4\u5219\u3002\u8F6C\u53D1\u76EE\u6807\u5FC5\u987B\u5148\u5728 Cloudflare \u4E2D\u9A8C\u8BC1\u3002")\n      : "\u4EE5\u4E0B\u662F\u5206\u914D\u7ED9\u4F60\u7684\u90AE\u7BB1\u5730\u5740\u3002\u9700\u8981\u65B0\u589E\u6216\u8C03\u6574\u8BF7\u8054\u7CFB\u7BA1\u7406\u5458\u3002";\n    $("sent-hint").textContent = isAdmin()\n      ? "\u7BA1\u7406\u5458\u53EF\u67E5\u770B\u5168\u90E8\u7528\u6237\u7684\u53D1\u9001\u8BB0\u5F55\u3002"\n      : "\u4F60\u53D1\u9001\u7684\u90AE\u4EF6\u8BB0\u5F55\u3002";\n    if (!features.sendConfigured) {\n      $("compose-hint").textContent =\n        "\u53D1\u4FE1\u5C1A\u672A\u914D\u7F6E\uFF1A\u7BA1\u7406\u5458\u9700\u5728 Resend \u9A8C\u8BC1\u57DF\u540D\u5E76\u8BBE\u7F6E RESEND_API_KEY \u540E\u624D\u80FD\u53D1\u9001\uFF0C\u73B0\u5728\u63D0\u4EA4\u4F1A\u8FD4\u56DE\u660E\u786E\u9519\u8BEF\u3002";\n    }\n    // Users first: address rows render an owner <select> from the user list,\n    // and rendering before users load would silently unassign owners on save.\n    if (isAdmin()) await loadUsers();\n    await loadAddresses();\n    await Promise.all([loadStats(), loadEmails()]);\n    startPolling();\n  }\n\n  // Gentle auto-refresh: every 30s while the tab is visible and the inbox\n  // is showing. Skips the list if the user paged deeper with load-more so\n  // their place is not reset; stats still update.\n  function startPolling() {\n    if (pollTimer) return;\n    const tick = async () => {\n      if (!me || document.hidden || !["inbox","spam","trash"].includes(currentView)) return;\n      try {\n        await loadStats();\n        if (!listAppended) await loadEmails();\n      } catch { /* transient; next tick retries */ }\n    };\n    pollTimer = setInterval(tick, 30000);\n    document.addEventListener("visibilitychange", () => {\n      if (!document.hidden) tick();\n    });\n  }\n\n  async function logout() {\n    try { await api("/api/auth/logout", { method: "POST" }); } catch { /* ignore */ }\n    token = "";\n    me = null;\n    sessionStorage.removeItem("email_manager_token");\n    $("app").classList.add("hidden");\n    $("login").classList.remove("hidden");\n    await refreshMe().catch(() => {});\n  }\n\n  // ---------- Mailbox switcher / addresses ----------\n  function renderMailboxSwitcher() {\n    const current = mailbox();\n    const options = [`<option value="">${isAdmin() ? "\u5168\u90E8\u90AE\u7BB1" : "\u6211\u7684\u5168\u90E8\u90AE\u7BB1"}</option>`]\n      .concat(addresses.map((a) =>\n        `<option value="${escapeText(a.address)}">${escapeText(a.address)}${isAdmin() && a.owner_username ? `\uFF08${escapeText(a.owner_username)}\uFF09` : ""}</option>`));\n    $("mailbox-switcher").innerHTML = options.join("");\n    if ([...$("mailbox-switcher").options].some((o) => o.value === current)) {\n      $("mailbox-switcher").value = current;\n    }\n    const fromOptions = addresses.filter((a) => a.enabled).map((a) =>\n      `<option value="${escapeText(a.address)}">${escapeText(a.display_name ? `${a.display_name} <${a.address}>` : a.address)}</option>`);\n    $("compose-from").innerHTML = fromOptions.join("") ||\n      \'<option value="">\uFF08\u6682\u65E0\u53EF\u7528\u53D1\u4EF6\u5730\u5740\uFF09</option>\';\n  }\n\n  function routingLabel(a) {\n    if (a.routing_status === "synced") return "\u8DEF\u7531\u5DF2\u540C\u6B65";\n    if (a.routing_status === "error") return `\u8DEF\u7531\u540C\u6B65\u5931\u8D25\uFF1A${a.routing_error || ""}`;\n    return "\u5F85\u624B\u52A8\u914D\u7F6E\u8DEF\u7531";\n  }\n\n  async function loadAddresses() {\n    if (isAdmin() && users.length === 0) await loadUsers();\n    const data = await api("/api/addresses");\n    addresses = data.addresses;\n    renderMailboxSwitcher();\n    renderBatchTargets();\n    $("address-list").innerHTML = addresses.map((a) => `\n      <div class="simple-row address-row" data-id="${escapeText(a.id)}">\n        ${avatarHtml(a.display_name || a.address)}\n        <div class="row-main">\n          <span class="row-title"><b>${escapeText(a.address)}</b>\n            <span class="pill ${a.enabled ? "ok" : ""}">${a.enabled ? "\u542F\u7528" : "\u505C\u7528"}</span>\n            <span class="pill ${a.routing_status === "synced" ? "ok" : a.routing_status === "error" ? "err" : "warn"}">${escapeText(routingLabel(a))}</span>\n          </span>\n          <small>${[a.display_name, isAdmin() ? `\u6240\u5C5E\uFF1A${a.owner_username || "\u672A\u5206\u914D"}` : "",\n            a.forward_to ? `\u8F6C\u53D1\u5230 ${a.forward_to}` : "", a.note].filter(Boolean).map(escapeText).join(" \xB7 ")}</small>\n        </div>\n        ${isAdmin() ? `<div class="row-actions">\n          <select data-field="owner">\n            <option value="">\u672A\u5206\u914D</option>\n            ${users.map((u) => `<option value="${escapeText(u.id)}" ${u.id === a.owner_user_id ? "selected" : ""}>${escapeText(u.username)}</option>`).join("")}\n            ${a.owner_user_id && !users.some((u) => u.id === a.owner_user_id)\n              ? `<option value="${escapeText(a.owner_user_id)}" selected>${escapeText(a.owner_username || "\u5F53\u524D\u6240\u5C5E\u7528\u6237")}</option>` : ""}\n          </select>\n          <input data-field="forward" type="email" placeholder="\u8F6C\u53D1\u5230\uFF08\u53EF\u9009\uFF09" value="${escapeText(a.forward_to || "")}">\n          <button class="secondary" data-action="save">\u4FDD\u5B58</button>\n          <button class="secondary" data-action="toggle">${a.enabled ? "\u505C\u7528" : "\u542F\u7528"}</button>\n          <button class="danger" data-action="delete">\u5220\u9664</button>\n        </div>` : ""}\n      </div>`).join("") || \'<div class="empty">\u6682\u65E0\u90AE\u7BB1\u5730\u5740</div>\';\n\n    $("address-list").querySelectorAll(".address-row").forEach((row) => {\n      const id = row.dataset.id;\n      const address = addresses.find((a) => a.id === id);\n      row.querySelectorAll("[data-action]").forEach((button) => {\n        button.addEventListener("click", async () => {\n          try {\n            if (button.dataset.action === "save") {\n              const result = await api(`/api/addresses/${encodeURIComponent(id)}`, {\n                method: "PATCH",\n                body: JSON.stringify({\n                  ownerUserId: row.querySelector(\'[data-field="owner"]\').value || null,\n                  forwardTo: row.querySelector(\'[data-field="forward"]\').value.trim() || null\n                })\n              });\n              notify(result.address.routing_status === "error"\n                ? `\u5DF2\u4FDD\u5B58\uFF0C\u4F46\u8DEF\u7531\u540C\u6B65\u5931\u8D25\uFF1A${result.address.routing_error}` : "\u5730\u5740\u5DF2\u66F4\u65B0");\n            } else if (button.dataset.action === "toggle") {\n              await api(`/api/addresses/${encodeURIComponent(id)}`, {\n                method: "PATCH", body: JSON.stringify({ enabled: !address.enabled })\n              });\n              notify(address.enabled ? "\u5730\u5740\u5DF2\u505C\u7528" : "\u5730\u5740\u5DF2\u542F\u7528");\n            } else if (button.dataset.action === "delete") {\n              if (!confirm(`\u5220\u9664\u90AE\u7BB1\u5730\u5740 ${address.address}\uFF1F\u5DF2\u6709\u90AE\u4EF6\u4E0D\u4F1A\u88AB\u5220\u9664\u3002`)) return;\n              const reject = confirm("\u540C\u65F6\u628A\u8BE5\u5730\u5740\u52A0\u5165\u62D2\u6536\u540D\u5355\u5417\uFF1F\u52A0\u5165\u540E\u53D1\u5F80\u8BE5\u5730\u5740\u7684\u90AE\u4EF6\u4F1A\u88AB\u76F4\u63A5\u62D2\u6536\u3001\u4E0D\u518D\u81EA\u52A8\u767B\u8BB0\u3002");\n              const result = await api(`/api/addresses/${encodeURIComponent(id)}${reject ? "?reject=1" : ""}`, { method: "DELETE" });\n              notify(result.warning || "\u5730\u5740\u5DF2\u5220\u9664");\n            }\n            await loadAddresses();\n          } catch (e) { notify(e.message); }\n        });\n      });\n    });\n  }\n\n  // ---------- Users (admin) ----------\n  async function loadUsers() {\n    if (!isAdmin()) return;\n    const data = await api("/api/users");\n    users = data.users;\n    $("address-owner").innerHTML = \'<option value="">\u672A\u5206\u914D</option>\' + users.map((u) =>\n      `<option value="${escapeText(u.id)}">${escapeText(u.username)}${u.role === "admin" ? "\uFF08\u7BA1\u7406\u5458\uFF09" : ""}</option>`).join("");\n    $("user-list").innerHTML = users.map((u) => `\n      <div class="simple-row" data-id="${escapeText(u.id)}">\n        ${avatarHtml(u.display_name || u.username)}\n        <div class="row-main">\n          <span class="row-title"><b>${escapeText(u.display_name || u.username)}</b>\n            <span class="pill ${u.role === "admin" ? "accent" : ""}">${u.role === "admin" ? "\u7BA1\u7406\u5458" : "\u666E\u901A\u7528\u6237"}</span>\n            <span class="pill ${u.enabled ? "ok" : "err"}">${u.enabled ? "\u542F\u7528" : "\u505C\u7528"}</span>\n          </span>\n          <small>@${escapeText(u.username)} \xB7 ${u.address_count} \u4E2A\u90AE\u7BB1\u5730\u5740 \xB7 \u521B\u5EFA\u4E8E ${escapeText(fmtDate(u.created_at))}</small>\n        </div>\n        <div class="row-actions">\n          <button class="secondary" data-action="reset">\u91CD\u7F6E\u5BC6\u7801</button>\n          <button class="secondary" data-action="toggle">${u.enabled ? "\u505C\u7528" : "\u542F\u7528"}</button>\n          <button class="secondary" data-action="role">${u.role === "admin" ? "\u964D\u4E3A\u666E\u901A\u7528\u6237" : "\u5347\u4E3A\u7BA1\u7406\u5458"}</button>\n          <button class="danger" data-action="delete">\u5220\u9664</button>\n        </div>\n      </div>`).join("") || \'<div class="empty">\u6682\u65E0\u7528\u6237</div>\';\n\n    $("user-list").querySelectorAll(".simple-row").forEach((row) => {\n      const id = row.dataset.id;\n      const user = users.find((u) => u.id === id);\n      row.querySelectorAll("[data-action]").forEach((button) => {\n        button.addEventListener("click", async () => {\n          try {\n            if (button.dataset.action === "reset") {\n              const password = prompt(`\u4E3A ${user.username} \u8BBE\u7F6E\u65B0\u5BC6\u7801\uFF08\u81F3\u5C11 8 \u4F4D\uFF09\uFF1A`);\n              if (!password) return;\n              await api(`/api/users/${id}`, { method: "PATCH", body: JSON.stringify({ password }) });\n              notify("\u5BC6\u7801\u5DF2\u91CD\u7F6E\uFF0C\u8BE5\u7528\u6237\u73B0\u6709\u767B\u5F55\u5DF2\u5931\u6548");\n            } else if (button.dataset.action === "toggle") {\n              await api(`/api/users/${id}`, {\n                method: "PATCH", body: JSON.stringify({ enabled: !user.enabled })\n              });\n              notify(user.enabled ? "\u8D26\u6237\u5DF2\u505C\u7528" : "\u8D26\u6237\u5DF2\u542F\u7528");\n            } else if (button.dataset.action === "role") {\n              await api(`/api/users/${id}`, {\n                method: "PATCH",\n                body: JSON.stringify({ role: user.role === "admin" ? "user" : "admin" })\n              });\n              notify("\u89D2\u8272\u5DF2\u66F4\u65B0");\n            } else if (button.dataset.action === "delete") {\n              if (!confirm(`\u5220\u9664\u8D26\u6237 ${user.username}\uFF1F\u5176\u90AE\u7BB1\u5730\u5740\u548C\u90AE\u4EF6\u4F1A\u4FDD\u7559\u5E76\u53D8\u4E3A\u672A\u5206\u914D\u3002`)) return;\n              await api(`/api/users/${id}`, { method: "DELETE" });\n              notify("\u8D26\u6237\u5DF2\u5220\u9664");\n            }\n            await loadUsers(); await loadAddresses();\n          } catch (e) { notify(e.message); }\n        });\n      });\n    });\n  }\n\n  // ---------- Inbound mail ----------\n  async function loadStats() {\n    const params = new URLSearchParams();\n    if (mailbox()) params.set("mailbox", mailbox());\n    const data = await api(`/api/stats?${params}`);\n    $("stat-total").textContent = data.total;\n    $("stat-unread").textContent = data.unread;\n    $("stat-today").textContent = data.today;\n  }\n\n  function mailItemHtml(mail) {\n    return `\n      <div class="mail-item ${selectedId === mail.id ? "selected" : ""} ${mail.status === "unread" ? "unread" : ""}" data-id="${escapeText(mail.id)}">\n        <input type="checkbox" class="mail-check" data-check="${escapeText(mail.id)}" ${checkedIds.has(mail.id) ? "checked" : ""} aria-label="\u9009\u62E9\u90AE\u4EF6">\n        <button type="button" class="mail-open" data-open="${escapeText(mail.id)}">\n        ${avatarHtml(mail.header_from || mail.envelope_from)}\n        <span class="mail-main">\n          <span class="mail-from"><span class="sender">${mail.status === "unread" ? \'<i class="unread-dot"></i>\' : ""}${escapeText(senderName(mail.header_from || mail.envelope_from))}</span><small>${escapeText(fmtTime(mail.received_at))}</small></span>\n          <span class="mail-subject">${escapeText(mail.subject || "(\u65E0\u4E3B\u9898)")}</span>\n          <span class="mail-meta">${escapeText(mail.envelope_to)}</span>\n        </span>\n        </button>\n      </div>`;\n  }\n\n\n  function updateBatchBar() {\n    const n = checkedIds.size;\n    $("batch-count").textContent = `\u5DF2\u9009 ${n} \u5C01`;\n    document.querySelectorAll("[data-batch]").forEach((b) => { b.disabled = n === 0; });\n    $("batch-move-target").disabled = n === 0;\n    const boxes = document.querySelectorAll(".mail-check");\n    const all = $("batch-select-all");\n    all.checked = boxes.length > 0 && [...boxes].every((b) => b.checked);\n    all.indeterminate = n > 0 && !all.checked;\n  }\n\n  function renderBatchTargets() {\n    const sel = $("batch-move-target");\n    const current = sel.value;\n    sel.innerHTML = \'<option value="">\u8F6C\u79FB\u5230\u2026</option>\' + addresses.map((a) =>\n      `<option value="${escapeText(a.address)}">${escapeText(a.address)}</option>`).join("");\n    sel.value = current;\n  }\n\n  async function runBatch(action) {\n    const ids = [...checkedIds];\n    if (!ids.length) return;\n    const payload = { ids, action };\n    if (action === "delete" && !confirm(`\u5C06\u9009\u4E2D\u7684 ${ids.length} \u5C01\u90AE\u4EF6\u79FB\u5165\u56DE\u6536\u7AD9\uFF1F30 \u5929\u5185\u53EF\u6062\u590D\u3002`)) return;\n    if (action === "purge" && !confirm(`\u5F7B\u5E95\u5220\u9664\u9009\u4E2D\u7684 ${ids.length} \u5C01\u90AE\u4EF6\uFF1F\u539F\u59CB\u90AE\u4EF6\u548C\u9644\u4EF6\u4E5F\u4F1A\u5220\u9664\uFF0C\u4E0D\u80FD\u6062\u590D\u3002`)) return;\n    if (action === "move") {\n      payload.target = $("batch-move-target").value;\n      if (!payload.target) { notify("\u5148\u9009\u62E9\u8981\u8F6C\u79FB\u5230\u7684\u5730\u5740"); return; }\n    }\n    const result = await api("/api/emails/batch", {\n      method: "POST", body: JSON.stringify(payload)\n    });\n    notify(`\u6279\u91CF\u64CD\u4F5C\u5B8C\u6210\uFF1A\u6210\u529F ${result.done} \u5C01${result.skipped ? `\uFF0C\u8DF3\u8FC7 ${result.skipped} \u5C01` : ""}`);\n    checkedIds.clear();\n    if (["delete","purge","restore"].includes(action) && ids.includes(selectedId)) {\n      selectedId = null;\n      $("mail-detail").classList.remove("detail-open");\n      $("mail-detail").innerHTML = \'<div class="empty detail-empty">\u9009\u62E9\u4E00\u5C01\u90AE\u4EF6\u67E5\u770B\u8BE6\u60C5</div>\';\n    }\n    await Promise.all([loadStats(), loadEmails()]);\n  }\n\n  async function loadEmails(append = false) {\n    if (!append) { mailCursor = null; listAppended = false; } else listAppended = true;\n    const q = $("search").value.trim();\n    const status = $("status-filter").value;\n    const params = new URLSearchParams({ limit: "60" });\n    if (q) params.set("q", q);\n    if (status) params.set("status", status);\n    if (mailbox()) params.set("mailbox", mailbox());\n    if (append && mailCursor) params.set("before", mailCursor);\n    const data = await api(`/api/emails?${params}`);\n    const list = $("mail-list");\n    mailCursor = data.nextCursor || null;\n    if (!append) { checkedIds.clear(); updateBatchBar(); }\n    if (!append && !data.emails.length) {\n      list.innerHTML = \'<div class="empty">\u6CA1\u6709\u627E\u5230\u90AE\u4EF6</div>\';\n      $("mail-detail").innerHTML = \'<div class="empty detail-empty">\u9009\u62E9\u4E00\u5C01\u90AE\u4EF6\u67E5\u770B\u8BE6\u60C5</div>\';\n      selectedId = null;\n      return;\n    }\n    const html = data.emails.map(mailItemHtml).join("");\n    if (append) {\n      const old = list.querySelector(".load-more-wrap");\n      if (old) old.remove();\n      list.insertAdjacentHTML("beforeend", html);\n    } else {\n      list.innerHTML = html;\n      if (!data.emails.some((mail) => mail.id === selectedId)) selectedId = null;\n    }\n    list.querySelectorAll(".mail-open:not([data-bound])").forEach((button) => {\n      button.dataset.bound = "1";\n      button.addEventListener("click", () => openEmail(button.dataset.open).catch((e) => notify(e.message)));\n    });\n    list.querySelectorAll(".mail-check:not([data-bound])").forEach((box) => {\n      box.dataset.bound = "1";\n      box.addEventListener("change", () => {\n        if (box.checked) checkedIds.add(box.dataset.check);\n        else checkedIds.delete(box.dataset.check);\n        updateBatchBar();\n      });\n    });\n    if (mailCursor) {\n      list.insertAdjacentHTML("beforeend",\n        \'<div class="load-more-wrap"><button type="button" class="secondary" id="load-more">\u52A0\u8F7D\u66F4\u591A</button></div>\');\n      $("load-more").addEventListener("click", async (event) => {\n        event.currentTarget.disabled = true;\n        event.currentTarget.textContent = "\u52A0\u8F7D\u4E2D\u2026";\n        try { await loadEmails(true); }\n        catch (e) { notify(e.message); event.currentTarget.disabled = false; event.currentTarget.textContent = "\u52A0\u8F7D\u66F4\u591A"; }\n      });\n    }\n  }\n\n  async function download(link) {\n    const response = await api(link.getAttribute("href"));\n    const blob = await response.blob();\n    const objectUrl = URL.createObjectURL(blob);\n    const a = document.createElement("a");\n    a.href = objectUrl;\n    a.download = link.dataset.filename || "message.eml";\n    document.body.appendChild(a);\n    a.click();\n    a.remove();\n    URL.revokeObjectURL(objectUrl);\n  }\n\n  async function openEmail(id, autoRead = true) {\n    selectedId = id;\n    const data = await api(`/api/emails/${id}`);\n    const e = data.email;\n    if (autoRead && e.status === "unread") {\n      e.status = "read";\n      api(`/api/emails/${id}/status`, {\n        method: "PATCH", body: JSON.stringify({ status: "read" })\n      }).then(() => loadStats()).catch(() => {});\n      const item = document.querySelector(`.mail-item[data-id="${CSS.escape(id)}"]`);\n      if (item) {\n        item.classList.remove("unread");\n        const dot = item.querySelector(".unread-dot");\n        if (dot) dot.remove();\n      }\n    }\n    const attachments = data.attachments || [];\n    const textBody = e.text_body || htmlToText(e.html_body);\n    const body = textBody || "(\u6B64\u90AE\u4EF6\u6CA1\u6709\u53EF\u663E\u793A\u7684\u6B63\u6587\uFF0C\u53EF\u4E0B\u8F7D\u539F\u59CB\u90AE\u4EF6\u67E5\u770B\u3002)";\n    // Inline images are referenced as cid:<content-id> and stored as\n    // attachments; swap them for data URLs so they render in the preview.\n    let htmlBody = e.html_body || "";\n    if (htmlBody.includes("cid:")) {\n      for (const a of attachments) {\n        if (!a.inline_content_id) continue;\n        const cid = String(a.inline_content_id).replace(/^<|>$/g, "");\n        if (!htmlBody.includes(`cid:${cid}`)) continue;\n        try {\n          const response = await fetch(`/api/attachments/${encodeURIComponent(a.id)}`, {\n            credentials: "same-origin",\n          });\n          if (!response.ok) continue;\n          const blob = await response.blob();\n          const dataUrl = await new Promise((resolve, reject) => {\n            const reader = new FileReader();\n            reader.onload = () => resolve(reader.result);\n            reader.onerror = reject;\n            reader.readAsDataURL(blob);\n          });\n          htmlBody = htmlBody.split(`cid:${cid}`).join(dataUrl);\n        } catch { /* leave the cid reference; alt text still shows */ }\n      }\n    }\n    const hasRemoteImages = /<img[^>]+src=["\']https?:\\/\\//i.test(htmlBody);\n    const buildPreview = (allowRemote) =>\n      `<!doctype html><html><head><meta charset="utf-8">` +\n      `<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:${allowRemote ? " https: http:" : ""}; style-src \'unsafe-inline\'">` +\n      `<base target="_blank"><style>img{max-width:100%;height:auto}</style></head><body>${htmlBody}</body></html>`;\n    const htmlPreview = e.html_body ? buildPreview(true) : "";\n    $("mail-detail").innerHTML = `\n      <button type="button" class="secondary detail-back" id="detail-back">\u2190 \u8FD4\u56DE\u5217\u8868</button>\n      <div class="detail-actions detail-actions-top">\n        ${e.status === "trashed" ? `\n        <button data-action="restore">\u6062\u590D</button>\n        <a class="attachment" href="/api/emails/${encodeURIComponent(id)}/raw" data-download data-filename="${escapeText(id)}.eml">\u4E0B\u8F7D\u539F\u59CB\u90AE\u4EF6</a>\n        <button class="danger" data-action="delete">\u5F7B\u5E95\u5220\u9664</button>` : `\n        <button data-action="reply">\u56DE\u590D</button>\n        <button class="secondary" data-action="read">\u6807\u8BB0\u5DF2\u8BFB</button>\n        <button class="secondary" data-action="unread">\u6807\u8BB0\u672A\u8BFB</button>\n        <button class="secondary" data-action="archived">\u5F52\u6863</button>\n        <a class="attachment" href="/api/emails/${encodeURIComponent(id)}/raw" data-download data-filename="${escapeText(id)}.eml">\u4E0B\u8F7D\u539F\u59CB\u90AE\u4EF6</a>\n        <button class="danger" data-action="delete">\u5220\u9664</button>`}\n      </div>\n      <div class="detail-head">\n        <h3>${escapeText(e.subject || "(\u65E0\u4E3B\u9898)")}</h3>\n        <div class="detail-sender">\n          ${avatarHtml(e.header_from || e.envelope_from, true)}\n          <div class="who"><b>${escapeText(senderName(e.header_from || e.envelope_from))}</b>\n            <small>${escapeText(e.header_from || e.envelope_from)}</small></div>\n          <time>${escapeText(fmtDate(e.received_at))}</time>\n        </div>\n        <dl class="detail-fields">\n          <dt>\u6536\u4EF6\u4EBA</dt><dd>${escapeText(e.envelope_to)}</dd>\n          ${e.cc ? `<dt>\u6284\u9001</dt><dd>${escapeText(e.cc)}</dd>` : ""}\n          <dt>\u4FE1\u5C01\u53D1\u4EF6\u4EBA</dt><dd>${escapeText(e.envelope_from)}</dd>\n          ${e.processing_status !== "stored" ? `<dt>\u5904\u7406\u72B6\u6001</dt><dd>${escapeText(e.processing_status)}${e.error_message ? `\uFF08${escapeText(e.error_message)}\uFF09` : ""}</dd>` : ""}\n        </dl>\n      </div>\n      <h4>\u9644\u4EF6\uFF08${attachments.length}\uFF09</h4>\n      <div class="attachment-list">${attachments.map((a) =>\n        `<a class="attachment" href="/api/attachments/${encodeURIComponent(a.id)}" data-download data-filename="${escapeText(a.filename)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><span class="fname">${escapeText(a.filename)}</span><span class="fsize">${Math.ceil(a.size_bytes / 1024)} KB</span></a>`\n      ).join("") || \'<span class="muted">\u65E0\u9644\u4EF6</span>\'}</div>\n      <h4>\u6B63\u6587</h4>\n      ${e.html_body ? `<div class="detail-actions">\n        <button class="secondary" data-view-body="text">\u7EAF\u6587\u672C</button>\n        <button class="secondary" data-view-body="html">HTML \u9884\u89C8</button>\n      </div>` : ""}\n      <div class="detail-body${e.html_body ? " hidden" : ""}" id="detail-text">${escapeText(body)}</div>\n      ${e.html_body ? `<iframe class="detail-html" id="detail-html" sandbox="" referrerpolicy="no-referrer" srcdoc="${escapeText(htmlPreview)}"></iframe>` : ""}`;\n\n    $("mail-detail").classList.add("detail-open");\n    $("mail-detail").scrollTop = 0;\n    $("detail-back").addEventListener("click", () =>\n      $("mail-detail").classList.remove("detail-open"));\n    $("mail-detail").querySelectorAll("[data-action]").forEach((button) => {\n      button.addEventListener("click", async () => {\n        try {\n          const action = button.dataset.action;\n          if (action === "reply") {\n            startReply(e);\n            return;\n          }\n          if (action === "restore") {\n            await api(`/api/emails/${id}/restore`, { method: "POST" });\n            selectedId = null;\n            $("mail-detail").classList.remove("detail-open");\n            $("mail-detail").innerHTML = \'<div class="empty detail-empty">\u9009\u62E9\u4E00\u5C01\u90AE\u4EF6\u67E5\u770B\u8BE6\u60C5</div>\';\n            notify("\u90AE\u4EF6\u5DF2\u6062\u590D");\n            await Promise.all([loadStats(), loadEmails()]);\n            return;\n          }\n          if (action === "delete") {\n            const inTrash = e.status === "trashed";\n            if (!confirm(inTrash\n              ? "\u5F7B\u5E95\u5220\u9664\u8FD9\u5C01\u90AE\u4EF6\uFF1F\u539F\u59CB\u90AE\u4EF6\u548C\u9644\u4EF6\u4E5F\u4F1A\u4ECE\u5B58\u50A8\u4E2D\u5220\u9664\uFF0C\u4E0D\u80FD\u6062\u590D\u3002"\n              : "\u5C06\u8FD9\u5C01\u90AE\u4EF6\u79FB\u5165\u56DE\u6536\u7AD9\uFF1F30 \u5929\u5185\u53EF\u6062\u590D\u3002")) return;\n            await api(`/api/emails/${id}`, { method: "DELETE" });\n            selectedId = null;\n            $("mail-detail").classList.remove("detail-open");\n            $("mail-detail").innerHTML = \'<div class="empty detail-empty">\u9009\u62E9\u4E00\u5C01\u90AE\u4EF6\u67E5\u770B\u8BE6\u60C5</div>\';\n            notify(inTrash ? "\u90AE\u4EF6\u5DF2\u5F7B\u5E95\u5220\u9664" : "\u90AE\u4EF6\u5DF2\u79FB\u5165\u56DE\u6536\u7AD9");\n            await Promise.all([loadStats(), loadEmails()]);\n            return;\n          }\n          await api(`/api/emails/${id}/status`, {\n            method: "PATCH", body: JSON.stringify({ status: action })\n          });\n          notify("\u90AE\u4EF6\u72B6\u6001\u5DF2\u66F4\u65B0");\n          await Promise.all([loadStats(), loadEmails()]);\n          await openEmail(id, false);\n        } catch (err) { notify(err.message); }\n      });\n    });\n    $("mail-detail").querySelectorAll("[data-view-body]").forEach((button) => {\n      button.addEventListener("click", () => {\n        const showHtml = button.dataset.viewBody === "html";\n        $("detail-text").classList.toggle("hidden", showHtml);\n        const frame = $("detail-html");\n        if (frame) frame.classList.toggle("hidden", !showHtml);\n      });\n    });\n    const remoteButton = $("load-remote-images");\n    if (remoteButton) {\n      remoteButton.addEventListener("click", () => {\n        const frame = $("detail-html");\n        if (frame) frame.srcdoc = buildPreview(true);\n        remoteButton.remove();\n        const htmlButton = $("mail-detail").querySelector(\'[data-view-body="html"]\');\n        if (htmlButton) htmlButton.click();\n      });\n    }\n    // HTML-only mail: open straight into the rendered preview.\n    if (!e.text_body && e.html_body) {\n      const htmlButton = $("mail-detail").querySelector(\'[data-view-body="html"]\');\n      if (htmlButton) htmlButton.click();\n    }\n    $("mail-detail").querySelectorAll("[data-download]").forEach((link) => {\n      link.addEventListener("click", (event) => {\n        event.preventDefault();\n        download(link).catch((e) => notify(e.message));\n      });\n    });\n    $("mail-list").querySelectorAll(".mail-item").forEach((item) =>\n      item.classList.toggle("selected", item.dataset.id === id));\n  }\n\n  function startReply(email) {\n    switchView("compose");\n    const fromSelect = $("compose-from");\n    const own = addresses.find((a) =>\n      a.address.toLowerCase() === email.envelope_to.toLowerCase() && a.enabled);\n    if (own) fromSelect.value = own.address;\n    const replyTo = parseJsonList(email.reply_to)[0];\n    const target = (replyTo && replyTo.address) || email.header_from || email.envelope_from;\n    $("compose-to").value = target || "";\n    const subject = email.subject || "";\n    $("compose-subject").value = /^re:/i.test(subject) ? subject : `Re: ${subject}`;\n    $("compose-text").value =\n      `\\n\\n---- \u539F\u90AE\u4EF6 ----\\n\u53D1\u4EF6\u4EBA\uFF1A${email.header_from || email.envelope_from}\\n\u65F6\u95F4\uFF1A${fmtDate(email.received_at)}\\n\\n${email.text_body || htmlToText(email.html_body)}`;\n    $("compose-reply-id").value = email.id;\n    $("compose-text").focus();\n  }\n\n  // ---------- Sent ----------\n  async function loadSent() {\n    const params = new URLSearchParams({ limit: "60" });\n    if (mailbox()) params.set("mailbox", mailbox());\n    const data = await api(`/api/sent?${params}`);\n    $("sent-list").innerHTML = data.sent.map((s) => `\n      <div class="simple-row">\n        ${avatarHtml(s.from_address)}\n        <div class="row-main">\n          <span class="row-title"><b>${escapeText(s.subject)}</b>\n            <span class="pill ${s.status === "sent" ? "ok" : "err"}">${s.status === "sent" ? "\u5DF2\u53D1\u9001" : "\u53D1\u9001\u5931\u8D25"}</span></span>\n          <small>${escapeText(s.from_address)} \u2192 ${escapeText(parseJsonList(s.to_addresses).join(", "))}\n          \xB7 ${escapeText(fmtDate(s.created_at))}${s.status === "sent" ? "" : ` \xB7 ${escapeText(s.error_message || "")}`}</small>\n          ${s.text_body ? `<div class="sent-body">${escapeText(s.text_body)}</div>` : ""}\n        </div>\n      </div>`).join("") || \'<div class="empty">\u6682\u65E0\u53D1\u9001\u8BB0\u5F55</div>\';\n  }\n\n  // ---------- Rules (admin) ----------\n  async function loadRules() {\n    const data = await api("/api/rules");\n    $("rule-list").innerHTML = data.rules.map((r) => `\n      <div class="simple-row" data-id="${escapeText(r.id)}">\n        <div class="row-main"><span class="row-title"><b>${escapeText(r.name)}</b>\n          <span class="pill ${r.enabled ? "ok" : ""}">${r.enabled ? "\u542F\u7528" : "\u505C\u7528"}</span></span>\n          <small>${escapeText(r.field)} ${escapeText(r.operator)} \u201C${escapeText(r.value)}\u201D \u2192 ${escapeText(r.action)}</small></div>\n        <span class="row-actions">\n        <button class="danger" data-action="delete">\u5220\u9664</button></span>\n      </div>`).join("") || \'<div class="empty">\u5C1A\u672A\u521B\u5EFA\u89C4\u5219</div>\';\n    $("rule-list").querySelectorAll("[data-action=\'delete\']").forEach((button) => {\n      button.addEventListener("click", async () => {\n        try {\n          await api(`/api/rules/${button.closest(".simple-row").dataset.id}`, { method: "DELETE" });\n          notify("\u89C4\u5219\u5DF2\u5220\u9664");\n          await loadRules();\n        } catch (e) { notify(e.message); }\n      });\n    });\n  }\n\n  function switchView(view) {\n    currentView = view;\n    $("mail-detail").classList.remove("detail-open");\n    const mailView = ["inbox", "spam", "trash"].includes(view);\n    document.querySelectorAll(".view").forEach((el) => el.classList.add("hidden"));\n    $(`view-${mailView ? "inbox" : view}`).classList.remove("hidden");\n    if (mailView) {\n      $("status-filter").value = view === "spam" ? "spam" : view === "trash" ? "trashed" : "";\n      const inTrash = view === "trash";\n      document.querySelectorAll("[data-batch]").forEach((b) => {\n        const trashOnly = ["restore", "purge"].includes(b.dataset.batch);\n        b.classList.toggle("hidden", inTrash ? !trashOnly : trashOnly);\n      });\n      $("batch-move-target").classList.toggle("hidden", inTrash);\n      $("trash-note").classList.toggle("hidden", !inTrash);\n      checkedIds.clear(); updateBatchBar();\n      loadEmails().catch((e) => notify(e.message));\n    }\n    document.querySelectorAll(".nav").forEach((el) =>\n      el.classList.toggle("active", el.dataset.view === view));\n    $("page-title").textContent = ({\n      inbox: "\u6536\u4EF6\u7BB1", spam: "\u5783\u573E\u90AE\u4EF6", trash: "\u56DE\u6536\u7AD9", compose: "\u5199\u90AE\u4EF6", sent: "\u5DF2\u53D1\u9001",\n      addresses: "\u90AE\u7BB1\u5730\u5740", users: "\u7528\u6237\u8D26\u6237", rules: "\u5904\u7406\u89C4\u5219", settings: "\u8BBE\u7F6E"\n    })[view];\n    if (view === "addresses") loadAddresses().catch((e) => notify(e.message));\n    if (view === "users") loadUsers().then(loadAddresses).catch((e) => notify(e.message));\n    if (view === "sent") loadSent().catch((e) => notify(e.message));\n    if (view === "rules") loadRules().catch((e) => notify(e.message));\n    if (view === "settings") renderSettings().catch((e) => notify(e.message));\n  }\n\n  // ---------- Settings / appearance ----------\n  const THEME_OPTIONS = [\n    ["linear", "Linear \u6DF1\u8272"], ["midnight", "\u5348\u591C\u84DD"], ["graphite", "\u77F3\u58A8"],\n    ["forest", "\u68EE\u7EFF"], ["plum", "\u6885\u7D2B"], ["light", "\u6D45\u8272"]\n  ];\n  const ACCENT_SWATCHES = ["#5e6ad2", "#2f81f7", "#0ea5a4", "#3fb950", "#d29922", "#e5534b", "#bc8cff", "#f778ba"];\n  let publicSettings = {};\n  let systemSettings = null;\n\n  function loadAppearance() {\n    try { return JSON.parse(localStorage.getItem("appearance") || "{}"); }\n    catch { return {}; }\n  }\n  function appearanceDefaults() {\n    return {\n      theme: publicSettings.default_theme || "linear",\n      accent: publicSettings.default_accent || "#5e6ad2",\n      background: publicSettings.default_background || "glow",\n      bgImage: "", bgDim: 0.55, density: "comfortable", font: "default", sidebar: "expanded"\n    };\n  }\n  function currentAppearance() {\n    return { ...appearanceDefaults(), ...loadAppearance() };\n  }\n  function applyAppearance(a) {\n    const r = document.documentElement;\n    r.dataset.theme = a.theme;\n    r.dataset.bg = a.background;\n    r.dataset.density = a.density;\n    r.dataset.font = a.font;\n    r.dataset.sidebar = a.sidebar;\n    r.style.setProperty("--accent", a.accent);\n    r.style.setProperty("--accent-hover", a.accent);\n    r.style.setProperty("--accent-soft", a.accent + "29");\n    r.style.setProperty("--bg-image", a.bgImage ? `url("${a.bgImage.replace(/"/g, "")}")` : "none");\n    r.style.setProperty("--bg-dim", a.bgDim);\n    document.querySelector(\'meta[name="color-scheme"]\')?.setAttribute(\n      "content", a.theme === "light" ? "light" : "dark");\n  }\n  function saveAppearance(patch) {\n    const next = { ...loadAppearance(), ...patch };\n    localStorage.setItem("appearance", JSON.stringify(next));\n    applyAppearance({ ...appearanceDefaults(), ...next });\n  }\n  function applyBranding() {\n    const title = publicSettings.site_title || "Email Manager";\n    document.title = title;\n    if ($("login-title")) $("login-title").textContent = title;\n    if ($("brand-title")) $("brand-title").textContent = title;\n    const ann = (publicSettings.announcement || "").trim();\n    const dismissed = sessionStorage.getItem("announcement_dismissed") === ann;\n    if (ann && !dismissed && $("announcement")) {\n      $("announcement-text").textContent = ann;\n      $("announcement").classList.remove("hidden");\n    } else if ($("announcement")) {\n      $("announcement").classList.add("hidden");\n    }\n  }\n  async function loadPublicSettings() {\n    try {\n      const data = await fetch("/api/settings/public").then((r) => r.json());\n      publicSettings = data.settings || {};\n    } catch { publicSettings = {}; }\n    applyBranding();\n    // Only apply server defaults when user has no personal appearance saved.\n    if (!localStorage.getItem("appearance")) applyAppearance(currentAppearance());\n  }\n\n  function segControl(name, options, value) {\n    return `<div class="seg" data-seg="${name}">` + options.map(([v, label]) =>\n      `<button type="button" data-value="${v}" class="${v === value ? "active" : ""}">${label}</button>`\n    ).join("") + "</div>";\n  }\n  function settingRow(label, hint, control) {\n    return `<div class="setting-row"><div class="s-label"><b>${label}</b>${hint ? `<small>${hint}</small>` : ""}</div><div class="s-control">${control}</div></div>`;\n  }\n\n  async function renderSettings() {\n    const a = currentAppearance();\n    let html = `<div class="panel settings-card">\n      <h3>\u5916\u89C2</h3><p class="muted">\u53EA\u4FDD\u5B58\u5728\u5F53\u524D\u6D4F\u89C8\u5668\uFF0C\u4FEE\u6539\u7ACB\u5373\u751F\u6548\u3002</p>\n      ${settingRow("\u4E3B\u9898", "\u754C\u9762\u914D\u8272\u65B9\u6848", segControl("theme", THEME_OPTIONS, a.theme))}\n      ${settingRow("\u5F3A\u8C03\u8272", "\u6309\u94AE\u3001\u672A\u8BFB\u70B9\u548C\u9009\u4E2D\u72B6\u6001\u7684\u989C\u8272",\n        `<div class="swatches">${ACCENT_SWATCHES.map((c) =>\n          `<button type="button" class="swatch ${c === a.accent ? "active" : ""}" data-accent="${c}" style="background:${c}" aria-label="\u5F3A\u8C03\u8272 ${c}"></button>`).join("")}\n          <input type="color" id="accent-custom" value="${escapeText(a.accent)}" title="\u81EA\u5B9A\u4E49\u989C\u8272"></div>`)}\n      ${settingRow("\u80CC\u666F", "\u7EAF\u8272\u3001\u6E10\u53D8\u3001\u5149\u6655\u6216\u81EA\u5B9A\u4E49\u56FE\u7247",\n        segControl("background", [["solid", "\u7EAF\u8272"], ["gradient", "\u6E10\u53D8"], ["glow", "\u5149\u6655"], ["image", "\u56FE\u7247"]], a.background))}\n      <div id="bg-image-row" class="${a.background === "image" ? "" : "hidden"}">\n      ${settingRow("\u80CC\u666F\u56FE\u7247 URL", "\u4EC5\u652F\u6301 https \u56FE\u7247\u5730\u5740",\n        `<input type="url" id="bg-image-url" placeholder="https://example.com/bg.jpg" value="${escapeText(a.bgImage)}">`)}\n      ${settingRow("\u80CC\u666F\u906E\u7F69", "\u6570\u503C\u8D8A\u5927\u80CC\u666F\u8D8A\u6697\u3001\u6587\u5B57\u8D8A\u6E05\u6670",\n        `<input type="range" id="bg-dim" min="0" max="0.9" step="0.05" value="${a.bgDim}">`)}\n      </div>\n      ${settingRow("\u5217\u8868\u5BC6\u5EA6", "\u90AE\u4EF6\u5217\u8868\u884C\u8DDD", segControl("density", [["comfortable", "\u8212\u9002"], ["compact", "\u7D27\u51D1"]], a.density))}\n      ${settingRow("\u5B57\u4F53\u5927\u5C0F", "", segControl("font", [["small", "\u5C0F"], ["default", "\u9ED8\u8BA4"], ["large", "\u5927"]], a.font))}\n      ${settingRow("\u4FA7\u8FB9\u680F", "\u684C\u9762\u7AEF\u5C55\u5F00\u6216\u4EC5\u56FE\u6807", segControl("sidebar", [["expanded", "\u5C55\u5F00"], ["collapsed", "\u6298\u53E0"]], a.sidebar))}\n      <div class="settings-actions"><button class="secondary" id="appearance-reset">\u6062\u590D\u9ED8\u8BA4\u5916\u89C2</button></div>\n    </div>`;\n\n    if (isAdmin()) {\n      if (!systemSettings) {\n        const data = await api("/api/settings");\n        systemSettings = data.settings;\n      }\n      const s = systemSettings;\n      const num = (key) => `<input type="number" data-sys="${key}" value="${s[key]}" min="0">`;\n      html += `<div class="panel settings-card">\n        <h3>\u7CFB\u7EDF\u914D\u7F6E</h3><p class="muted">\u7BA1\u7406\u5458\u8BBE\u7F6E\uFF0C\u5BF9\u5168\u90E8\u7528\u6237\u751F\u6548\uFF0C\u4FDD\u5B58\u540E\u7ACB\u5373\u5E94\u7528\u3002</p>\n        ${settingRow("\u7AD9\u70B9\u540D\u79F0", "\u663E\u793A\u5728\u767B\u5F55\u9875\u3001\u4FA7\u8FB9\u680F\u548C\u6D4F\u89C8\u5668\u6807\u9898",\n          `<input type="text" data-sys="site_title" value="${escapeText(s.site_title)}" maxlength="60">`)}\n        ${settingRow("\u516C\u544A\u6A2A\u5E45", "\u7559\u7A7A\u4E0D\u663E\u793A\uFF1B\u7528\u6237\u53EF\u5173\u95ED\uFF0C\u5173\u95ED\u72B6\u6001\u4EC5\u672C\u6B21\u4F1A\u8BDD",\n          `<input type="text" data-sys="announcement" value="${escapeText(s.announcement)}" maxlength="300" placeholder="\u4F8B\u5982\uFF1A\u4ECA\u665A 23:00 \u7EF4\u62A4">`)}\n        ${settingRow("\u65B0\u7528\u6237\u9ED8\u8BA4\u4E3B\u9898", "\u672A\u81EA\u5B9A\u4E49\u5916\u89C2\u7684\u7528\u6237\u4F7F\u7528", segControl("sys_default_theme", THEME_OPTIONS, s.default_theme))}\n        ${settingRow("\u65B0\u7528\u6237\u9ED8\u8BA4\u5F3A\u8C03\u8272", "",\n          `<input type="color" data-sys="default_accent" value="${escapeText(s.default_accent)}">`)}\n        ${settingRow("\u65B0\u7528\u6237\u9ED8\u8BA4\u80CC\u666F", "", segControl("sys_default_background",\n          [["solid", "\u7EAF\u8272"], ["gradient", "\u6E10\u53D8"], ["glow", "\u5149\u6655"]], s.default_background))}\n        ${settingRow("\u81EA\u52A8\u767B\u8BB0\u6536\u4EF6\u5730\u5740", "Catch-all \u6536\u5230\u65B0\u5730\u5740\u90AE\u4EF6\u65F6\u81EA\u52A8\u52A0\u5165\u5730\u5740\u5217\u8868",\n          `<button type="button" class="toggle" id="sys-auto-register" role="switch" aria-checked="${s.auto_register_enabled}"></button>`)}\n        ${settingRow("\u6BCF\u65E5\u81EA\u52A8\u767B\u8BB0\u4E0A\u9650", "\u9ED8\u8BA4 20\uFF0C0 \u8868\u793A\u4E0D\u9650\u5236", num("auto_register_daily_cap"))}\n        ${settingRow("\u672A\u77E5\u6536\u4EF6\u4EBA\u6BCF\u65E5\u5165\u5E93\u4E0A\u9650", "\u672A\u767B\u8BB0\u5730\u5740\u90AE\u4EF6\u6BCF\u5929\u6700\u591A\u4FDD\u5B58\u5C01\u6570\uFF0C\u8D85\u9650\u62D2\u6536\uFF1B\u9ED8\u8BA4 200\uFF0C0 \u4E0D\u9650\u5236", num("unknown_recipient_daily_cap"))}\n        ${settingRow("\u81EA\u52A8\u767B\u8BB0\u9ED8\u8BA4\u8F6C\u53D1", "\u65B0\u81EA\u52A8\u767B\u8BB0\u5730\u5740\u9ED8\u8BA4\u8F6C\u53D1\u5230\u6B64\u90AE\u7BB1\uFF08\u9700\u5DF2\u5728 Cloudflare \u9A8C\u8BC1\uFF09\uFF0C\u7559\u7A7A\u4E0D\u8F6C\u53D1",\n          `<input type="email" data-sys="default_forward_address" value="${escapeText(s.default_forward_address)}" placeholder="you@example.com">`)}\n        ${settingRow("\u5355\u5C01\u6700\u591A\u6536\u4EF6\u4EBA", "To + Cc \u5408\u8BA1", num("send_max_recipients"))}\n        ${settingRow("\u6BCF\u7528\u6237\u6BCF\u5C0F\u65F6\u53D1\u9001\u4E0A\u9650", "", num("send_user_hourly"))}\n        ${settingRow("\u6BCF\u7528\u6237\u6BCF\u5929\u53D1\u9001\u4E0A\u9650", "", num("send_user_daily"))}\n        ${settingRow("\u6BCF\u53D1\u4EF6\u5730\u5740\u6BCF\u5C0F\u65F6\u4E0A\u9650", "", num("send_from_hourly"))}\n        ${settingRow("\u6BCF\u53D1\u4EF6\u5730\u5740\u6BCF\u5929\u4E0A\u9650", "", num("send_from_daily"))}\n        <div class="settings-actions">\n          <button class="secondary" id="sys-reset">\u6062\u590D\u9ED8\u8BA4</button>\n          <button id="sys-save">\u4FDD\u5B58\u7CFB\u7EDF\u914D\u7F6E</button>\n        </div>\n      </div>\n      <div class="panel settings-card">\n        <h3>\u62D2\u6536\u540D\u5355</h3><p class="muted">\u53D1\u5F80\u8FD9\u4E9B\u5730\u5740\u7684\u90AE\u4EF6\u4F1A\u88AB\u76F4\u63A5\u62D2\u6536\uFF0C\u4E0D\u5B58\u50A8\u3001\u4E0D\u81EA\u52A8\u767B\u8BB0\u3002</p>\n        <div class="settings-actions" style="justify-content:flex-start">\n          <input type="email" id="reject-input" placeholder="spam@sevblog.xyz">\n          <button class="secondary" id="reject-add">\u52A0\u5165\u62D2\u6536</button>\n        </div><div id="reject-list"></div>\n      </div>`;\n    }\n    $("settings-wrap").innerHTML = html;\n    bindSettings(a);\n  }\n\n  function bindSettings(a) {\n    const wrap = $("settings-wrap");\n    wrap.querySelectorAll("[data-seg]").forEach((seg) => {\n      seg.querySelectorAll("button").forEach((btn) => btn.addEventListener("click", () => {\n        seg.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === btn));\n        const name = seg.dataset.seg;\n        if (name.startsWith("sys_")) return; // collected on save\n        saveAppearance({ [name]: btn.dataset.value });\n        if (name === "background") {\n          $("bg-image-row").classList.toggle("hidden", btn.dataset.value !== "image");\n        }\n      }));\n    });\n    wrap.querySelectorAll("[data-accent]").forEach((btn) => btn.addEventListener("click", () => {\n      wrap.querySelectorAll("[data-accent]").forEach((b) => b.classList.toggle("active", b === btn));\n      $("accent-custom").value = btn.dataset.accent;\n      saveAppearance({ accent: btn.dataset.accent });\n    }));\n    $("accent-custom").addEventListener("input", (e) => saveAppearance({ accent: e.target.value }));\n    const bgUrl = $("bg-image-url");\n    if (bgUrl) bgUrl.addEventListener("change", () => {\n      const v = bgUrl.value.trim();\n      if (v && !/^https:\\/\\//i.test(v)) { notify("\u80CC\u666F\u56FE\u7247\u53EA\u652F\u6301 https \u5730\u5740"); return; }\n      saveAppearance({ bgImage: v, background: "image" });\n    });\n    const bgDim = $("bg-dim");\n    if (bgDim) bgDim.addEventListener("input", () => saveAppearance({ bgDim: Number(bgDim.value) }));\n    $("appearance-reset").addEventListener("click", () => {\n      localStorage.removeItem("appearance");\n      applyAppearance(currentAppearance());\n      renderSettings().catch((e) => notify(e.message));\n      notify("\u5916\u89C2\u5DF2\u6062\u590D\u9ED8\u8BA4");\n    });\n\n    const toggle = $("sys-auto-register");\n    if (toggle) toggle.addEventListener("click", () => {\n      toggle.setAttribute("aria-checked", toggle.getAttribute("aria-checked") !== "true");\n    });\n    const saveBtn = $("sys-save");\n    if (saveBtn) saveBtn.addEventListener("click", async () => {\n      try {\n        const patch = {};\n        wrap.querySelectorAll("[data-sys]").forEach((input) => {\n          patch[input.dataset.sys] = input.type === "number" ? Number(input.value) : input.value;\n        });\n        wrap.querySelectorAll(\'[data-seg^="sys_"] .active\').forEach((btn) => {\n          patch[btn.closest("[data-seg]").dataset.seg.replace("sys_", "")] = btn.dataset.value;\n        });\n        patch.auto_register_enabled = toggle.getAttribute("aria-checked") === "true";\n        const data = await api("/api/settings", { method: "PUT", body: JSON.stringify({ settings: patch }) });\n        systemSettings = data.settings;\n        publicSettings = {\n          site_title: systemSettings.site_title,\n          default_theme: systemSettings.default_theme,\n          default_accent: systemSettings.default_accent,\n          default_background: systemSettings.default_background,\n          announcement: systemSettings.announcement\n        };\n        sessionStorage.removeItem("announcement_dismissed");\n        applyBranding();\n        notify("\u7CFB\u7EDF\u914D\u7F6E\u5DF2\u4FDD\u5B58");\n      } catch (e) { notify(e.message); }\n    });\n    const rejectAdd = $("reject-add");\n    if (rejectAdd) {\n      const loadRejected = async () => {\n        const data = await api("/api/rejected-addresses");\n        $("reject-list").innerHTML = (data.rejected || []).map((r) => `\n          <div class="simple-row"><div class="row-main"><span class="row-title"><b>${escapeText(r.address)}</b></span>\n          <small>${escapeText(r.reason || "")}</small></div>\n          <div class="row-actions"><button class="danger" data-reject-del="${escapeText(r.id)}">\u79FB\u9664</button></div></div>`).join("")\n          || \'<div class="empty">\u62D2\u6536\u540D\u5355\u4E3A\u7A7A</div>\';\n        $("reject-list").querySelectorAll("[data-reject-del]").forEach((btn) =>\n          btn.addEventListener("click", async () => {\n            await api(`/api/rejected-addresses/${btn.dataset.rejectDel}`, { method: "DELETE" });\n            await loadRejected(); notify("\u5DF2\u79FB\u9664\u62D2\u6536");\n          }));\n      };\n      loadRejected().catch((e) => notify(e.message));\n      rejectAdd.addEventListener("click", async () => {\n        try {\n          await api("/api/rejected-addresses", { method: "POST",\n            body: JSON.stringify({ address: $("reject-input").value.trim() }) });\n          $("reject-input").value = ""; await loadRejected(); notify("\u5DF2\u52A0\u5165\u62D2\u6536\u540D\u5355");\n        } catch (e) { notify(e.message); }\n      });\n    }\n    const resetBtn = $("sys-reset");\n    if (resetBtn) resetBtn.addEventListener("click", async () => {\n      try {\n        const data = await api("/api/settings", { method: "PUT", body: JSON.stringify({ settings: {\n          site_title: "Email Manager", default_theme: "linear", default_accent: "#5e6ad2",\n          default_background: "glow", announcement: "", send_max_recipients: 50,\n          send_user_hourly: 20, send_user_daily: 100, send_from_hourly: 20, send_from_daily: 100,\n          auto_register_enabled: true, auto_register_daily_cap: 20, unknown_recipient_daily_cap: 200, default_forward_address: ""\n        } }) });\n        systemSettings = data.settings;\n        await loadPublicSettings();\n        await renderSettings();\n        notify("\u7CFB\u7EDF\u914D\u7F6E\u5DF2\u6062\u590D\u9ED8\u8BA4");\n      } catch (e) { notify(e.message); }\n    });\n  }\n\n  // ---------- Events ----------\n  document.querySelectorAll("[data-login-tab]").forEach((tab) =>\n    tab.addEventListener("click", () => showLoginTab(tab.dataset.loginTab)));\n\n  $("login-form").addEventListener("submit", async (event) => {\n    event.preventDefault();\n    try {\n      await api("/api/auth/login", {\n        method: "POST",\n        body: JSON.stringify({\n          username: $("login-username").value.trim(),\n          password: $("login-password").value\n        })\n      });\n      await refreshMe();\n      $("login-error").textContent = "";\n      await showApp();\n    } catch (error) { $("login-error").textContent = error.message; }\n  });\n\n  $("bootstrap-form").addEventListener("submit", async (event) => {\n    event.preventDefault();\n    try {\n      await api("/api/auth/bootstrap", {\n        method: "POST",\n        body: JSON.stringify({\n          adminToken: $("bootstrap-token").value.trim(),\n          username: $("bootstrap-username").value.trim(),\n          displayName: $("bootstrap-display").value.trim(),\n          password: $("bootstrap-password").value\n        })\n      });\n      await refreshMe();\n      $("login-error").textContent = "";\n      await showApp();\n      notify("\u7BA1\u7406\u5458\u8D26\u6237\u5DF2\u521B\u5EFA");\n    } catch (error) { $("login-error").textContent = error.message; }\n  });\n\n\n  $("token-form").addEventListener("submit", async (event) => {\n    event.preventDefault();\n    try {\n      await api("/api/auth/admin-token", { method: "POST",\n        body: JSON.stringify({ adminToken: $("token").value.trim() }) });\n      $("token").value = "";\n      await refreshMe();\n      if (!me) throw new Error("\u7BA1\u7406\u5458\u4EE4\u724C\u4E0D\u6B63\u786E");\n      $("login-error").textContent = "";\n      await showApp();\n    } catch (error) { $("login-error").textContent = error.message; }\n  });\n\n  $("logout").addEventListener("click", () => logout());\n  $("refresh").addEventListener("click", async () => {\n    try {\n      if (isAdmin()) await loadUsers();\n      await loadAddresses();\n      await Promise.all([loadStats(), loadEmails()]);\n      notify("\u5DF2\u5237\u65B0");\n    } catch (e) { notify(e.message); }\n  });\n  document.querySelectorAll(".nav").forEach((button) =>\n    button.addEventListener("click", () => switchView(button.dataset.view)));\n  $("mailbox-switcher").addEventListener("change", () => {\n    selectedId = null;\n    Promise.all([loadStats(), loadEmails()]).catch((e) => notify(e.message));\n  });\n\n  let searchTimer;\n  $("search").addEventListener("input", () => {\n    clearTimeout(searchTimer);\n    searchTimer = setTimeout(() => loadEmails().catch((e) => notify(e.message)), 350);\n  });\n  $("status-filter").addEventListener("change", () =>\n    loadEmails().catch((e) => notify(e.message)));\n\n  $("batch-select-all").addEventListener("change", (event) => {\n    document.querySelectorAll(".mail-check").forEach((box) => {\n      box.checked = event.target.checked;\n      if (box.checked) checkedIds.add(box.dataset.check);\n      else checkedIds.delete(box.dataset.check);\n    });\n    updateBatchBar();\n  });\n  document.querySelectorAll("[data-batch]").forEach((button) =>\n    button.addEventListener("click", () =>\n      runBatch(button.dataset.batch).catch((e) => notify(e.message))));\n\n  $("compose-form").addEventListener("submit", async (event) => {\n    event.preventDefault();\n    const submitButton = $("compose-form").querySelector(\'button[type="submit"]\');\n    if (submitButton.disabled) return;\n    submitButton.disabled = true;\n    const originalLabel = submitButton.textContent;\n    submitButton.textContent = "\u53D1\u9001\u4E2D\u2026";\n    try {\n      await api("/api/send", {\n        method: "POST",\n        body: JSON.stringify({\n          fromAddress: $("compose-from").value,\n          to: $("compose-to").value,\n          cc: $("compose-cc").value,\n          subject: $("compose-subject").value,\n          text: $("compose-text").value,\n          replyToEmailId: $("compose-reply-id").value || undefined\n        })\n      });\n      $("compose-form").reset();\n      $("compose-reply-id").value = "";\n      renderMailboxSwitcher();\n      notify("\u90AE\u4EF6\u5DF2\u53D1\u9001");\n      switchView("sent");\n    } catch (e) { notify(e.message); }\n    finally {\n      submitButton.disabled = false;\n      submitButton.textContent = originalLabel;\n    }\n  });\n\n  $("address-form").addEventListener("submit", async (event) => {\n    event.preventDefault();\n    try {\n      const result = await api("/api/addresses", {\n        method: "POST",\n        body: JSON.stringify({\n          address: $("address-input").value,\n          displayName: $("address-display").value,\n          ownerUserId: $("address-owner").value || null,\n          forwardTo: $("address-forward").value.trim() || null,\n          note: $("address-note").value\n        })\n      });\n      $("address-form").reset();\n      await loadAddresses();\n      notify(result.address.routing_status === "synced"\n        ? "\u90AE\u7BB1\u5730\u5740\u5DF2\u521B\u5EFA\uFF0C\u8DEF\u7531\u5DF2\u540C\u6B65"\n        : `\u90AE\u7BB1\u5730\u5740\u5DF2\u4FDD\u5B58\uFF08${result.address.routing_error || "\u5F85\u624B\u52A8\u914D\u7F6E\u8DEF\u7531"}\uFF09`);\n    } catch (e) { notify(e.message); }\n  });\n\n  $("user-form").addEventListener("submit", async (event) => {\n    event.preventDefault();\n    try {\n      await api("/api/users", {\n        method: "POST",\n        body: JSON.stringify({\n          username: $("user-username").value.trim(),\n          displayName: $("user-display").value.trim(),\n          password: $("user-password").value,\n          role: $("user-role").value\n        })\n      });\n      $("user-form").reset();\n      await loadUsers(); await loadAddresses();\n      notify("\u8D26\u6237\u5DF2\u521B\u5EFA");\n    } catch (e) { notify(e.message); }\n  });\n\n  $("rule-form").addEventListener("submit", async (event) => {\n    event.preventDefault();\n    try {\n      await api("/api/rules", {\n        method: "POST",\n        body: JSON.stringify({\n          name: $("rule-name").value, field: $("rule-field").value,\n          operator: $("rule-operator").value, value: $("rule-value").value,\n          action: $("rule-action").value\n        })\n      });\n      $("rule-form").reset();\n      await loadRules();\n      notify("\u89C4\u5219\u5DF2\u521B\u5EFA");\n    } catch (e) { notify(e.message); }\n  });\n\n  $("announcement-close").addEventListener("click", () => {\n    sessionStorage.setItem("announcement_dismissed", (publicSettings.announcement || "").trim());\n    $("announcement").classList.add("hidden");\n  });\n  loadPublicSettings().catch(() => {});\n  refreshMe()\n    .then(async (data) => { if (data.authenticated) await showApp(); })\n    .catch(() => {});\n})();\n';
+
+// public/styles.css
+var styles_default = `/* Email Manager \u2014 Linear-style dark UI.
+   Near-black neutrals, hairline borders, one restrained indigo accent. */
+:root {
+  --bg: #08090a;
+  --fg-rgb: 255 255 255;
+  --fs: 13px;
+  --row-pad: 12px;
+  --bg-image: none;
+  --bg-dim: .55;
+  --bg-sidebar: #0a0b0c;
+  --bg-panel: #0e0f10;
+  --bg-elevated: #141516;
+  --bg-input: #101112;
+  --bg-hover: rgb(var(--fg-rgb) / .04);
+  --bg-active: rgb(var(--fg-rgb) / .06);
+  --border: rgb(var(--fg-rgb) / .07);
+  --border-strong: rgb(var(--fg-rgb) / .12);
+  --text-1: #f7f8f8;
+  --text-2: #d0d6e0;
+  --text-3: #8a8f98;
+  --text-4: #62666d;
+  --accent: #5e6ad2;
+  --accent-hover: #6e7ae0;
+  --accent-soft: rgba(94, 106, 210, .16);
+  --green: #4cb782;
+  --red: #eb5757;
+  --amber: #e2b93d;
+  --radius: 6px;
+  --radius-lg: 8px;
+  --shadow-pop: 0 8px 32px rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .4);
+  --ease: 140ms cubic-bezier(.25, .1, .25, 1);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text-2);
+  font-size: var(--fs); line-height: 1.5;
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+::selection { background: rgba(94, 106, 210, .45); color: #fff; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--fg-rgb) / .12); border-radius: 6px;
+  border: 3px solid transparent; background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background: rgb(var(--fg-rgb) / .22); background-clip: padding-box; border: 3px solid transparent; }
+::-webkit-scrollbar-track { background: transparent; }
+.hidden { display: none !important; }
+.muted { color: var(--text-3); }
+.error { color: var(--red); font-size: 12px; min-height: 16px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent); border-radius: var(--radius); }
+
+/* ---------- Controls ---------- */
+button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 32px; padding: 0 12px; border: 1px solid transparent; border-radius: var(--radius);
+  background: var(--accent); color: #fff; font-size: 13px; font-weight: 500;
+  cursor: pointer; white-space: nowrap; transition: background var(--ease), border-color var(--ease), color var(--ease);
+  box-shadow: inset 0 1px 0 rgb(var(--fg-rgb) / .12), 0 1px 2px rgba(0, 0, 0, .35);
+}
+button:hover { background: var(--accent-hover); }
+button:active { background: #525fc4; }
+button:disabled { opacity: .5; cursor: default; pointer-events: none; }
+button.secondary {
+  background: rgb(var(--fg-rgb) / .03); color: var(--text-2);
+  border-color: var(--border-strong); box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+}
+button.secondary:hover { background: var(--bg-hover); color: var(--text-1); border-color: rgb(var(--fg-rgb) / .18); }
+button.danger {
+  background: transparent; color: #e5736e; border-color: transparent; box-shadow: none;
+}
+button.danger:hover { background: rgba(235, 87, 87, .1); color: #f08a85; }
+input, select, textarea {
+  height: 32px; padding: 0 10px; background: var(--bg-input);
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  color: var(--text-1); font-size: 13px; min-width: 0; outline: none;
+  transition: border-color var(--ease), box-shadow var(--ease);
+}
+textarea { height: auto; padding: 10px; line-height: 1.6; resize: vertical; }
+input::placeholder, textarea::placeholder { color: var(--text-4); }
+input:hover, select:hover, textarea:hover { border-color: rgb(var(--fg-rgb) / .2); }
+input:focus, select:focus, textarea:focus {
+  border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft);
+}
+select {
+  appearance: none; padding-right: 26px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a8f98' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 9px center;
+}
+select option { background: #17181a; color: var(--text-1); }
+label { font-size: 12px; font-weight: 500; color: var(--text-2); }
+
+/* ---------- Brand / avatar / pill ---------- */
+.brand-mark {
+  display: inline-grid; place-items: center; flex: none;
+  width: 22px; height: 22px; border-radius: 6px; color: #fff;
+  background: linear-gradient(180deg, #717ce0, #4c58b8);
+  box-shadow: inset 0 1px 0 rgb(var(--fg-rgb) / .25), 0 1px 3px rgba(0, 0, 0, .4);
+}
+.brand-mark svg { width: 13px; height: 13px; }
+.avatar {
+  display: inline-grid; place-items: center; flex: none;
+  width: 26px; height: 26px; border-radius: 50%;
+  font-size: 11px; font-weight: 600; color: rgb(var(--fg-rgb) / .92);
+  user-select: none;
+  background: linear-gradient(180deg,
+    hsl(var(--avatar-hue, 230) var(--avatar-sat, 32%) var(--avatar-l1, 42%)),
+    hsl(var(--avatar-hue, 230) var(--avatar-sat, 36%) var(--avatar-l2, 32%)));
+}
+.avatar.lg { width: 34px; height: 34px; font-size: 13px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px;
+  border: 1px solid var(--border); border-radius: 999px;
+  font-size: 11px; font-weight: 500; color: var(--text-3); background: rgb(var(--fg-rgb) / .02);
+  white-space: nowrap;
+}
+.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--text-4); }
+.pill.ok { color: #7fd1a8; } .pill.ok::before { background: var(--green); }
+.pill.warn { color: #ecd28a; } .pill.warn::before { background: var(--amber); }
+.pill.err { color: #f0a09c; } .pill.err::before { background: var(--red); }
+.pill.accent { color: #aab4f0; } .pill.accent::before { background: var(--accent); }
+
+/* ---------- Login ---------- */
+.login-wrap {
+  min-height: 100dvh; display: grid; place-items: center; padding: 24px;
+  background:
+    radial-gradient(560px 380px at 50% -8%, rgba(94, 106, 210, .16), transparent 70%),
+    var(--bg);
+}
+.login-card {
+  width: min(360px, 100%); padding: 36px 32px 28px;
+  background: linear-gradient(180deg, rgb(var(--fg-rgb) / .035), rgb(var(--fg-rgb) / .012));
+  border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: var(--shadow-pop), inset 0 1px 0 rgb(var(--fg-rgb) / .06);
+  display: grid;
+}
+.login-card .brand-mark { width: 36px; height: 36px; border-radius: 9px; margin-bottom: 18px; }
+.login-card .brand-mark svg { width: 20px; height: 20px; }
+.login-card h1 {
+  margin: 0; font-size: 20px; font-weight: 600; color: var(--text-1);
+  letter-spacing: -.02em;
+}
+.login-card > p { margin: 6px 0 0; color: var(--text-3); font-size: 13px; }
+.login-tabs {
+  display: flex; gap: 2px; margin: 24px 0 18px; padding: 2px;
+  background: rgb(var(--fg-rgb) / .04); border: 1px solid var(--border); border-radius: 8px;
+}
+.login-tabs .tab {
+  flex: 1; height: 28px; padding: 0 6px; background: transparent; border: 0;
+  box-shadow: none; color: var(--text-3); font-size: 12.5px; font-weight: 500; border-radius: 6px;
+}
+.login-tabs .tab:hover { color: var(--text-2); background: transparent; }
+.login-tabs .tab.active {
+  background: rgb(var(--fg-rgb) / .08); color: var(--text-1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .35), inset 0 1px 0 rgb(var(--fg-rgb) / .07);
+}
+.stack-form { display: grid; gap: 7px; }
+.stack-form label { margin-top: 7px; }
+.stack-form label:first-child { margin-top: 0; }
+.stack-form input { height: 36px; }
+.stack-form button[type="submit"] { height: 36px; margin-top: 14px; font-weight: 550; }
+.stack-form .muted { font-size: 12.5px; line-height: 1.6; margin: 0; }
+.login-card .error { margin-top: 12px; display: block; }
+
+/* ---------- App frame ---------- */
+.app { display: grid; grid-template-columns: 232px minmax(0, 1fr); height: 100dvh; }
+.sidebar {
+  display: flex; flex-direction: column; min-height: 0;
+  background: var(--bg-sidebar); border-right: 1px solid var(--border);
+  padding: 14px 10px 12px;
+}
+.brand {
+  display: flex; align-items: center; gap: 8px; padding: 2px 8px 16px;
+  color: var(--text-1); font-size: 13.5px; font-weight: 600; letter-spacing: -.01em;
+}
+.sidebar nav { display: grid; gap: 1px; align-content: start; }
+.nav-label {
+  padding: 16px 8px 5px; font-size: 11px; font-weight: 550;
+  letter-spacing: .04em; color: var(--text-4); text-transform: uppercase;
+}
+.nav {
+  display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 8px;
+  background: transparent; border: 0; box-shadow: none; border-radius: var(--radius);
+  color: var(--text-3); font-size: 13px; font-weight: 450; text-align: left; justify-content: flex-start;
+}
+.nav:hover { background: var(--bg-hover); color: var(--text-2); }
+.nav.active { background: var(--bg-active); color: var(--text-1); font-weight: 550; }
+.nav-icon { display: grid; place-items: center; width: 16px; height: 16px; flex: none; opacity: .85; }
+.nav-icon svg { width: 15px; height: 15px; }
+.sidebar-bottom {
+  margin-top: auto; padding: 12px 8px 2px; border-top: 1px solid var(--border);
+  display: grid; gap: 8px;
+}
+.current-user { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.current-user .who { min-width: 0; line-height: 1.3; }
+.current-user .who b {
+  display: block; color: var(--text-1); font-size: 13px; font-weight: 550;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.current-user .who small { color: var(--text-4); font-size: 11.5px; }
+.conn { display: flex; align-items: center; gap: 7px; color: var(--text-4); font-size: 11.5px; padding-left: 2px; }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px rgba(76, 183, 130, .8); flex: none; }
+
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  height: 52px; flex: none; padding: 0 20px; border-bottom: 1px solid var(--border);
+}
+.topbar h2 { margin: 0; font-size: 14.5px; font-weight: 600; color: var(--text-1); letter-spacing: -.01em; }
+.top-actions { display: flex; align-items: center; gap: 8px; }
+.top-actions select { max-width: 260px; }
+.view { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 24px 28px; }
+#view-inbox { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 20px; }
+#view-inbox.hidden { display: none; }
+
+/* ---------- Stats strip / toolbar ---------- */
+.stats {
+  display: flex; align-items: stretch; flex: none;
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, rgb(var(--fg-rgb) / .025), rgb(var(--fg-rgb) / .008));
+  margin-bottom: 14px; overflow: hidden;
+}
+.stat { flex: 1; display: flex; align-items: baseline; gap: 10px; padding: 12px 16px; }
+.stat + .stat { border-left: 1px solid var(--border); }
+.stat span { color: var(--text-3); font-size: 12.5px; order: 2; }
+.stat strong {
+  order: 1; color: var(--text-1); font-size: 19px; font-weight: 600;
+  letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1;
+}
+.toolbar { display: flex; gap: 8px; flex: none; margin-bottom: 14px; }
+.search-wrap { position: relative; flex: 1; }
+.search-wrap svg {
+  position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+  width: 14px; height: 14px; color: var(--text-4); pointer-events: none;
+}
+.search-wrap input { width: 100%; padding-left: 31px; }
+.toolbar select { width: 132px; flex: none; }
+
+/* ---------- Mail layout ---------- */
+.mail-layout {
+  flex: 1; min-height: 0; display: grid;
+  grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); gap: 14px;
+}
+.panel {
+  background: var(--bg-panel); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); min-height: 0;
+  box-shadow: inset 0 1px 0 rgb(var(--fg-rgb) / .03);
+}
+.mail-list { overflow: hidden; display: flex; }
+.mail-items { flex: 1; overflow-y: auto; min-height: 0; }
+.mail-item {
+  display: flex; gap: 11px; width: 100%; height: auto; padding: var(--row-pad) 14px;
+  background: transparent; border: 0; border-bottom: 1px solid rgb(var(--fg-rgb) / .045);
+  border-radius: 0; box-shadow: none; text-align: left; align-items: flex-start;
+  transition: background var(--ease);
+}
+.mail-item:hover { background: rgb(var(--fg-rgb) / .025); }
+.mail-item.selected { background: rgb(var(--fg-rgb) / .045); box-shadow: inset 2px 0 0 var(--accent); }
+.mail-item .avatar { margin-top: 1px; }
+.mail-main { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.mail-from {
+  display: flex; align-items: baseline; gap: 8px;
+  color: var(--text-2); font-size: 13px; font-weight: 500; letter-spacing: -.005em;
+}
+.mail-from .sender { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mail-from small { color: var(--text-4); font-size: 11.5px; font-weight: 400; font-variant-numeric: tabular-nums; flex: none; }
+.mail-item.unread .mail-from { color: var(--text-1); font-weight: 600; }
+.unread-dot {
+  display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--accent); margin-right: 7px; vertical-align: 1px;
+  box-shadow: 0 0 6px rgba(94, 106, 210, .9);
+}
+.mail-subject {
+  color: var(--text-3); font-size: 13px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mail-item.unread .mail-subject { color: var(--text-2); font-weight: 500; }
+.mail-meta { color: var(--text-4); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.empty { padding: 44px 20px; text-align: center; color: var(--text-4); font-size: 13px; }
+
+/* ---------- Mail detail ---------- */
+.mail-detail { overflow-y: auto; padding: 26px 30px 30px; }
+.detail-empty { height: 100%; display: grid; place-items: center; padding: 0; }
+.detail-head h3 {
+  margin: 0 0 18px; color: var(--text-1); font-size: 20px; font-weight: 600;
+  letter-spacing: -.02em; line-height: 1.35; overflow-wrap: anywhere;
+}
+.detail-sender { display: flex; gap: 12px; align-items: center; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+.detail-sender .who { flex: 1; min-width: 0; line-height: 1.45; }
+.detail-sender .who b { color: var(--text-1); font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.detail-sender .who small { display: block; color: var(--text-3); font-size: 12.5px; overflow-wrap: anywhere; }
+.detail-sender time { color: var(--text-4); font-size: 12px; font-variant-numeric: tabular-nums; flex: none; }
+.detail-fields {
+  display: grid; grid-template-columns: auto 1fr; gap: 4px 16px;
+  padding: 14px 0 4px; font-size: 12.5px;
+}
+.detail-fields dt { color: var(--text-4); }
+.detail-fields dd { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
+.detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 4px; }
+.detail-actions button, .detail-actions .attachment { height: 30px; font-size: 12.5px; }
+.mail-detail h4 {
+  margin: 22px 0 10px; font-size: 11px; font-weight: 600; letter-spacing: .05em;
+  text-transform: uppercase; color: var(--text-4);
+}
+.attachment-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.attachment {
+  display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  background: rgb(var(--fg-rgb) / .03); color: var(--text-2);
+  font-size: 12.5px; text-decoration: none; transition: background var(--ease), color var(--ease);
+  max-width: 100%;
+}
+.attachment:hover { background: var(--bg-hover); color: var(--text-1); }
+.attachment svg { width: 13px; height: 13px; color: var(--text-3); flex: none; }
+.attachment .fname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.attachment .fsize { color: var(--text-4); font-variant-numeric: tabular-nums; flex: none; }
+.detail-body {
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  color: var(--text-2); font-size: 13.5px; line-height: 1.75;
+  max-width: 76ch;
+}
+.detail-html {
+  width: 100%; height: 560px; border: 1px solid var(--border);
+  border-radius: var(--radius-lg); background: #fff;
+}
+
+/* ---------- Content panels / forms / rows ---------- */
+.content-panel { padding: 22px 24px 24px; max-width: 980px; }
+.content-panel h3 { margin: 0; color: var(--text-1); font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.content-panel > .muted { margin: 7px 0 0; font-size: 12.5px; line-height: 1.65; max-width: 72ch; }
+.compose-form { display: grid; gap: 14px; margin-top: 20px; max-width: 760px; }
+.compose-form label { display: grid; gap: 6px; }
+.compose-form input, .compose-form select { height: 34px; }
+.compose-form textarea { min-height: 240px; }
+.address-form, .user-form, .rule-form {
+  display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 6px;
+  padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: rgb(var(--fg-rgb) / .015);
+}
+.address-form input, .user-form input, .rule-form input { flex: 1 1 160px; }
+.address-form select, .user-form select, .rule-form select { flex: 0 1 170px; }
+.simple-list { display: grid; margin-top: 10px; }
+.simple-row {
+  display: flex; align-items: center; gap: 12px; padding: 13px 4px;
+  border-bottom: 1px solid rgb(var(--fg-rgb) / .045); font-size: 13px;
+}
+.simple-row:last-child { border-bottom: 0; }
+.simple-row .row-main { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.simple-row b { color: var(--text-1); font-weight: 550; overflow-wrap: anywhere; }
+.simple-row small { color: var(--text-3); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+.simple-row .row-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.row-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: none; }
+.row-actions button { height: 28px; padding: 0 10px; font-size: 12.5px; }
+.row-actions input, .row-actions select { height: 28px; font-size: 12.5px; }
+.row-actions input { width: 190px; }
+.sent-body {
+  margin-top: 6px; color: var(--text-3); font-size: 12.5px; line-height: 1.65;
+  white-space: pre-wrap; overflow-wrap: anywhere; max-width: 76ch;
+}
+
+/* ---------- Toast ---------- */
+.toast {
+  position: fixed; right: 20px; bottom: 20px; z-index: 50;
+  max-width: min(420px, calc(100vw - 40px)); padding: 11px 15px;
+  background: #17181b; color: var(--text-1); font-size: 13px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+  opacity: 0; transform: translateY(6px); pointer-events: none;
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+.toast.show { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1100px) {
+  .mail-layout { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); }
+  .mail-detail { padding: 22px; }
+}
+@media (max-width: 900px) {
+  .app { grid-template-columns: 196px minmax(0, 1fr); }
+  .view { padding: 16px 16px 24px; }
+  #view-inbox { overflow-y: auto; }
+  .mail-layout { grid-template-columns: 1fr; flex: none; }
+  .mail-items { max-height: 380px; }
+  .mail-detail { min-height: 320px; }
+  .top-actions select { max-width: 170px; }
+}
+@media (max-width: 680px) {
+  .app { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .sidebar {
+    flex-direction: row; align-items: center; gap: 8px;
+    padding: 8px 10px; border-right: 0; border-bottom: 1px solid var(--border);
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .sidebar::-webkit-scrollbar { display: none; }
+  .brand { padding: 0 4px 0 0; flex: none; }
+  .brand b { display: none; }
+  .sidebar nav { display: flex; gap: 2px; flex: none; }
+  .nav-label { display: none; }
+  .nav { height: 32px; padding: 0 10px; flex: none; }
+  .sidebar-bottom { display: none; }
+  .topbar { padding: 0 14px; }
+  .top-actions select { max-width: 128px; }
+  .view { padding: 14px 12px 20px; }
+  .stats { margin-bottom: 10px; }
+  .stat { padding: 10px 12px; gap: 7px; }
+  .stat strong { font-size: 16px; }
+  .stat span { font-size: 11.5px; }
+  .toolbar { margin-bottom: 10px; }
+  .toolbar select { width: 108px; }
+  .mail-detail { padding: 18px 16px 22px; }
+  .detail-head h3 { font-size: 17px; }
+  .content-panel { padding: 18px 16px; }
+  .simple-row { flex-wrap: wrap; }
+  .row-actions { width: 100%; }
+  .row-actions input { flex: 1; width: auto; }
+  .login-card { padding: 30px 24px 24px; }
+}
+
+/* ---------- Themes / appearance ---------- */
+:root[data-theme="midnight"] {
+  --bg:#070b16; --bg-sidebar:#090e1c; --bg-panel:#0c1222; --bg-elevated:#131b30; --bg-input:#0d1426;
+  --text-1:#f2f6ff; --text-2:#c9d6f2; --text-3:#8fa3c8; --text-4:#5f7196;
+}
+:root[data-theme="graphite"] {
+  --bg:#101010; --bg-sidebar:#131313; --bg-panel:#171717; --bg-elevated:#1f1f1f; --bg-input:#1a1a1a;
+  --text-1:#fafafa; --text-2:#d4d4d4; --text-3:#a3a3a3; --text-4:#737373;
+}
+:root[data-theme="forest"] {
+  --bg:#07100c; --bg-sidebar:#09130e; --bg-panel:#0c1712; --bg-elevated:#12211a; --bg-input:#0d1a13;
+  --text-1:#f0f7f2; --text-2:#c8ddd0; --text-3:#8fb09b; --text-4:#5f7d6b;
+}
+:root[data-theme="plum"] {
+  --bg:#100a14; --bg-sidebar:#130c19; --bg-panel:#170f20; --bg-elevated:#20152c; --bg-input:#1a1124;
+  --text-1:#faf5ff; --text-2:#ddcfef; --text-3:#ab97c4; --text-4:#7a6894;
+}
+:root[data-theme="light"] {
+  --bg:#f7f7f8; --bg-sidebar:#efeff1; --bg-panel:#ffffff; --bg-elevated:#ffffff; --bg-input:#ffffff;
+  --fg-rgb: 15 18 25;
+  --border: rgba(15,18,25,.09); --border-strong: rgba(15,18,25,.16);
+  --text-1:#17181c; --text-2:#3c4048; --text-3:#6b7078; --text-4:#9a9ea6;
+  --shadow-pop: 0 12px 36px rgba(20,24,40,.16), 0 2px 8px rgba(20,24,40,.08);
+  color-scheme: light;
+}
+:root[data-theme="light"] select option { background:#fff; }
+:root[data-theme="light"] .toast { background:#17181c; color:#f7f8f8; }
+:root[data-theme="light"] .login-card { background:#fff; }
+:root[data-density="compact"] { --row-pad: 8px; }
+:root[data-density="comfortable"] { --row-pad: 16px; }
+:root[data-font="small"] { --fs: 12.5px; }
+:root[data-font="large"] { --fs: 14.5px; }
+
+/* Background styles */
+body::before {
+  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background: var(--bg);
+}
+:root[data-bg="gradient"] body::before {
+  background:
+    radial-gradient(900px 520px at 85% -10%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 65%),
+    linear-gradient(160deg, color-mix(in srgb, var(--accent) 7%, var(--bg)), var(--bg) 55%);
+}
+:root[data-bg="glow"] body::before {
+  background:
+    radial-gradient(640px 420px at 50% -12%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 70%),
+    var(--bg);
+}
+:root[data-bg="image"] body::before {
+  background:
+    linear-gradient(color-mix(in srgb, var(--bg) calc(var(--bg-dim) * 100%), transparent),
+                    color-mix(in srgb, var(--bg) calc(var(--bg-dim) * 100%), transparent)),
+    var(--bg-image) center / cover no-repeat fixed,
+    var(--bg);
+}
+:root[data-bg="image"] .main, :root[data-bg="image"] .login-wrap { background: transparent; }
+:root[data-bg="image"] .sidebar { background: color-mix(in srgb, var(--bg-sidebar) 82%, transparent); backdrop-filter: blur(14px); }
+:root[data-bg="image"] .panel { background: color-mix(in srgb, var(--bg-panel) 88%, transparent); backdrop-filter: blur(10px); }
+.login-wrap { background: transparent; }
+
+/* Collapsed sidebar (desktop) */
+@media (min-width: 681px) {
+  :root[data-sidebar="collapsed"] .app { grid-template-columns: 60px minmax(0,1fr); }
+  :root[data-sidebar="collapsed"] .brand b,
+  :root[data-sidebar="collapsed"] .nav > span:last-child,
+  :root[data-sidebar="collapsed"] .nav-label,
+  :root[data-sidebar="collapsed"] .current-user .who,
+  :root[data-sidebar="collapsed"] .conn { display:none; }
+  :root[data-sidebar="collapsed"] .nav { justify-content:center; padding:0; }
+  :root[data-sidebar="collapsed"] .brand { justify-content:center; padding-left:0; padding-right:0; }
+  :root[data-sidebar="collapsed"] .current-user { justify-content:center; }
+}
+
+/* Announcement */
+.announcement {
+  display:flex; align-items:center; gap:10px; flex:none;
+  padding:8px 20px; font-size:12.5px; color:var(--text-1);
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg-panel));
+  border-bottom:1px solid var(--border);
+}
+.announcement span { flex:1; }
+.announcement button { height:24px; padding:0 8px; background:transparent; border:0; box-shadow:none; color:var(--text-3); }
+.announcement button:hover { color:var(--text-1); background:transparent; }
+
+/* ---------- Settings UI ---------- */
+.settings-wrap { display:grid; gap:16px; max-width:860px; }
+.settings-card { padding:22px 24px; }
+.settings-card h3 { margin:0 0 4px; }
+.settings-card > .muted { margin:0 0 8px; font-size:12.5px; }
+.setting-row {
+  display:flex; align-items:center; justify-content:space-between; gap:24px;
+  padding:15px 0; border-bottom:1px solid var(--border);
+}
+.setting-row:last-child { border-bottom:0; padding-bottom:2px; }
+.setting-row .s-label { min-width:0; }
+.setting-row .s-label b { display:block; color:var(--text-1); font-size:13px; font-weight:550; }
+.setting-row .s-label small { display:block; color:var(--text-3); font-size:12px; margin-top:2px; line-height:1.55; }
+.setting-row .s-control { flex:none; display:flex; align-items:center; gap:8px; }
+.setting-row input[type="text"], .setting-row input[type="email"], .setting-row input[type="url"] { width:250px; }
+.setting-row input[type="number"] { width:96px; text-align:right; }
+.seg { display:flex; gap:2px; padding:2px; background:rgb(var(--fg-rgb)/.04); border:1px solid var(--border); border-radius:8px; flex-wrap:wrap; }
+.seg button {
+  height:27px; padding:0 11px; background:transparent; border:0; box-shadow:none;
+  color:var(--text-3); font-size:12.5px; font-weight:500; border-radius:6px;
+}
+.seg button:hover { color:var(--text-2); background:transparent; }
+.seg button.active { background:rgb(var(--fg-rgb)/.09); color:var(--text-1); box-shadow:0 1px 3px rgba(0,0,0,.25); }
+.swatches { display:flex; gap:8px; align-items:center; }
+.swatch {
+  width:26px; height:26px; padding:0; border-radius:50%; border:2px solid transparent;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25); cursor:pointer;
+}
+.swatch.active { border-color:var(--text-1); transform:scale(1.08); }
+input[type="color"] { width:38px; height:30px; padding:2px; cursor:pointer; }
+input[type="range"] { width:150px; accent-color:var(--accent); padding:0; border:0; background:transparent; }
+.toggle {
+  position:relative; width:40px; height:23px; padding:0; flex:none;
+  border-radius:999px; background:rgb(var(--fg-rgb)/.14); border:1px solid var(--border-strong);
+  box-shadow:none; transition:background var(--ease);
+}
+.toggle::after {
+  content:""; position:absolute; top:2px; left:2px; width:17px; height:17px;
+  border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.4);
+  transition:transform var(--ease);
+}
+.toggle[aria-checked="true"] { background:var(--accent); }
+.toggle[aria-checked="true"]::after { transform:translateX(17px); }
+.toggle:hover { background:rgb(var(--fg-rgb)/.2); }
+.toggle[aria-checked="true"]:hover { background:var(--accent-hover); }
+.settings-actions { display:flex; gap:8px; justify-content:flex-end; padding-top:16px; }
+@media (max-width:680px) {
+  .setting-row { flex-direction:column; align-items:stretch; gap:10px; }
+  .setting-row .s-control { flex-wrap:wrap; }
+  .setting-row input[type="text"], .setting-row input[type="email"], .setting-row input[type="url"] { width:100%; }
+}
+
+/* ---------- Mobile (bottom tab bar, touch targets) ---------- */
+@media (max-width: 680px) {
+  .app { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+  .main { order: 1; }
+  .sidebar {
+    order: 2; flex-direction: row; align-items: stretch; gap: 0;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+    border-right: 0; border-top: 1px solid var(--border); border-bottom: 0;
+    overflow: visible;
+  }
+  .brand, .sidebar-bottom, .nav-label { display: none; }
+  .sidebar nav { display: flex; flex: 1; gap: 0; }
+  .nav {
+    flex: 1 1 0; height: auto; min-height: 52px; padding: 6px 2px;
+    flex-direction: column; gap: 3px; font-size: 11px; border-radius: 8px;
+  }
+  .nav-icon svg { width: 20px; height: 20px; }
+  .topbar { padding: 8px 12px; gap: 8px; flex-wrap: wrap; height: auto; min-height: 48px; }
+  .topbar h2 { font-size: 16px; }
+  .top-actions { flex: 1; justify-content: flex-end; gap: 6px; }
+  .top-actions select { flex: 1; max-width: none; min-width: 0; }
+  button, input, select { min-height: 42px; }
+  input, select, textarea { font-size: 16px; } /* prevent iOS focus zoom */
+  .login-wrap { padding: 16px 12px calc(16px + env(safe-area-inset-bottom)); align-content: start; }
+  .login-card { width: 100%; margin-top: 6dvh; }
+  .login-tabs .tab { min-height: 40px; }
+  .stats .stat { flex: 1; min-width: 0; }
+  .toolbar { flex-direction: column; align-items: stretch; }
+  .toolbar select { width: 100%; }
+  .mail-items { max-height: none; }
+  .mail-item { min-height: 56px; }
+  .detail-actions { flex-wrap: wrap; }
+  .detail-actions button, .detail-actions .attachment { min-height: 40px; }
+  .detail-fields { grid-template-columns: 1fr; gap: 2px; }
+  .detail-fields dd { margin-bottom: 6px; overflow-wrap: anywhere; }
+  .address-form, .user-form, .rule-form { flex-direction: column; }
+  .address-form input, .user-form input, .rule-form input,
+  .address-form select, .user-form select, .rule-form select { flex: none; width: 100%; }
+  .row-actions { flex-wrap: wrap; }
+  .row-actions button, .row-actions select, .row-actions input { min-height: 40px; }
+  .settings-card { padding: 18px 16px; }
+  .seg { max-width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+  .seg button { min-height: 36px; flex: none; }
+  .settings-actions { flex-wrap: wrap; }
+  .settings-actions button { flex: 1; }
+  .toast { left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); text-align: center; }
+  .announcement { padding: 8px 12px; }
+}
+.load-more-wrap { padding: 12px; text-align: center; }
+.load-more-wrap button { width: 100%; min-height: 40px; }
+
+/* Mobile mail detail: full-screen overlay instead of below the list */
+.detail-back { display: none; }
+@media (max-width: 680px) {
+  .mail-detail { display: none; }
+  .mail-detail.detail-open {
+    display: block; position: fixed; inset: 0; z-index: 60;
+    overflow-y: auto; border-radius: 0; border: 0;
+    padding: calc(14px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));
+    background: var(--bg-panel);
+  }
+  .detail-back { display: inline-flex; min-height: 40px; margin-bottom: 14px; }
+}
+
+.detail-actions-top { margin: 0 0 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+
+/* Batch actions */
+.batch-bar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  margin-bottom: 12px; padding: 8px 10px;
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: rgb(var(--fg-rgb) / .015); font-size: 12.5px;
+}
+.batch-bar button, .batch-bar select { height: 32px; }
+.batch-all { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; min-height: 32px; }
+.batch-all input, .mail-check { width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; flex: none; }
+.mail-check { margin-top: 5px; }
+.mail-open {
+  display: flex; gap: 11px; flex: 1; min-width: 0; height: auto; padding: 0;
+  background: transparent; border: 0; box-shadow: none; text-align: left;
+  align-items: flex-start; color: inherit; font: inherit; cursor: pointer;
+}
+.mail-open:hover { background: transparent; }
+@media (max-width: 680px) {
+  .batch-bar button, .batch-bar select, .batch-all { min-height: 40px; }
+  .mail-check { width: 20px; height: 20px; }
+}
+
+/* Avatar colors follow theme lightness */
+:root[data-theme="light"] { --avatar-sat: 55%; --avatar-l1: 82%; --avatar-l2: 72%; }
+:root[data-theme="light"] .avatar { color: hsl(var(--avatar-hue, 230) 45% 28%); }
+:root[data-theme="midnight"] { --avatar-sat: 38%; --avatar-l1: 44%; --avatar-l2: 34%; }
+:root[data-theme="graphite"] { --avatar-sat: 22%; --avatar-l1: 40%; --avatar-l2: 31%; }
+:root[data-theme="forest"] { --avatar-sat: 34%; --avatar-l1: 40%; --avatar-l2: 30%; }
+:root[data-theme="plum"] { --avatar-sat: 36%; --avatar-l1: 44%; --avatar-l2: 34%; }
+`;
+
+// public/appearance-init.js
+var appearance_init_default = `// Apply saved appearance before first paint to avoid theme flash.
+    try {
+      var a = JSON.parse(localStorage.getItem("appearance") || "{}");
+      var r = document.documentElement;
+      if (a.theme) r.dataset.theme = a.theme;
+      if (a.background) r.dataset.bg = a.background;
+      if (a.density) r.dataset.density = a.density;
+      if (a.font) r.dataset.font = a.font;
+      if (a.sidebar) r.dataset.sidebar = a.sidebar;
+      if (a.accent) { r.style.setProperty("--accent", a.accent); }
+      if (a.bgImage) r.style.setProperty("--bg-image", 'url("' + a.bgImage.replace(/"/g, "") + '")');
+      if (a.bgDim != null) r.style.setProperty("--bg-dim", a.bgDim);
+    } catch (e) {}
+`;
+
 // src/utils.ts
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -1342,3874 +2024,8 @@ async function fetchHandler(request, env, ctx) {
   return withSecurityHeaders(await env.ASSETS.fetch(request));
 }
 
-// node_modules/postal-mime/src/decode-strings.js
-var textEncoder = new TextEncoder();
-var base64Chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-var base64Lookup = new Uint8Array(256);
-for (let i = 0; i < base64Chars.length; i++) {
-  base64Lookup[base64Chars.charCodeAt(i)] = i;
-}
-function decodeBase64(base64) {
-  let bufferLength = Math.ceil(base64.length / 4) * 3;
-  const len = base64.length;
-  let p = 0;
-  if (base64.length % 4 === 3) {
-    bufferLength--;
-  } else if (base64.length % 4 === 2) {
-    bufferLength -= 2;
-  } else if (base64[base64.length - 1] === "=") {
-    bufferLength--;
-    if (base64[base64.length - 2] === "=") {
-      bufferLength--;
-    }
-  }
-  const arrayBuffer = new ArrayBuffer(bufferLength);
-  const bytes = new Uint8Array(arrayBuffer);
-  for (let i = 0; i < len; i += 4) {
-    let encoded1 = base64Lookup[base64.charCodeAt(i)];
-    let encoded2 = base64Lookup[base64.charCodeAt(i + 1)];
-    let encoded3 = base64Lookup[base64.charCodeAt(i + 2)];
-    let encoded4 = base64Lookup[base64.charCodeAt(i + 3)];
-    bytes[p++] = encoded1 << 2 | encoded2 >> 4;
-    bytes[p++] = (encoded2 & 15) << 4 | encoded3 >> 2;
-    bytes[p++] = (encoded3 & 3) << 6 | encoded4 & 63;
-  }
-  return arrayBuffer;
-}
-var charsetAliases = /* @__PURE__ */ new Map([
-  ["iso-8859-8-i", "iso-8859-8"],
-  ["iso-8859-8-e", "iso-8859-8"]
-]);
-function getDecoder(charset) {
-  charset = (charset || "utf8").trim().toLowerCase();
-  charset = charsetAliases.get(charset) || charset;
-  let decoder;
-  try {
-    decoder = new TextDecoder(charset);
-  } catch (err) {
-    decoder = new TextDecoder("windows-1252");
-  }
-  return decoder;
-}
-async function blobToArrayBuffer(blob) {
-  if ("arrayBuffer" in blob) {
-    return await blob.arrayBuffer();
-  }
-  const fr = new FileReader();
-  return new Promise((resolve, reject) => {
-    fr.onload = function(e) {
-      resolve(e.target.result);
-    };
-    fr.onerror = function(e) {
-      reject(fr.error);
-    };
-    fr.readAsArrayBuffer(blob);
-  });
-}
-function getHex(c) {
-  if (c >= 48 && c <= 57 || c >= 97 && c <= 102 || c >= 65 && c <= 70) {
-    return String.fromCharCode(c);
-  }
-  return false;
-}
-function decodeWord(charset, encoding, str2) {
-  let splitPos = charset.indexOf("*");
-  if (splitPos >= 0) {
-    charset = charset.substr(0, splitPos);
-  }
-  encoding = encoding.toUpperCase();
-  let byteStr;
-  if (encoding === "Q") {
-    str2 = str2.replace(/=\s+([0-9a-fA-F])/g, "=$1").replace(/[_\s]/g, " ");
-    let buf = textEncoder.encode(str2);
-    let encodedBytes = [];
-    for (let i = 0, len = buf.length; i < len; i++) {
-      let c = buf[i];
-      if (i <= len - 2 && c === 61) {
-        let c1 = getHex(buf[i + 1]);
-        let c2 = getHex(buf[i + 2]);
-        if (c1 && c2) {
-          let c3 = parseInt(c1 + c2, 16);
-          encodedBytes.push(c3);
-          i += 2;
-          continue;
-        }
-      }
-      encodedBytes.push(c);
-    }
-    byteStr = new ArrayBuffer(encodedBytes.length);
-    let dataView = new DataView(byteStr);
-    for (let i = 0, len = encodedBytes.length; i < len; i++) {
-      dataView.setUint8(i, encodedBytes[i]);
-    }
-  } else if (encoding === "B") {
-    byteStr = decodeBase64(str2.replace(/[^a-zA-Z0-9\+\/=]+/g, ""));
-  } else {
-    byteStr = textEncoder.encode(str2);
-  }
-  return getDecoder(charset).decode(byteStr);
-}
-function decodeWords(str2) {
-  let joinString = true;
-  let done = false;
-  while (!done) {
-    let result = (str2 || "").toString().replace(
-      /(=\?([^?]+)\?[Bb]\?([^?]*)\?=)\s*(?==\?([^?]+)\?[Bb]\?[^?]*\?=)/g,
-      (match, left, chLeft, encodedLeftStr, chRight) => {
-        if (!joinString) {
-          return match;
-        }
-        if (chLeft === chRight && encodedLeftStr.length % 4 === 0 && !/=$/.test(encodedLeftStr)) {
-          return left + "__\0JOIN\0__";
-        }
-        return match;
-      }
-    ).replace(
-      /(=\?([^?]+)\?[Qq]\?[^?]*\?=)\s*(?==\?([^?]+)\?[Qq]\?[^?]*\?=)/g,
-      (match, left, chLeft, chRight) => {
-        if (!joinString) {
-          return match;
-        }
-        if (chLeft === chRight) {
-          return left + "__\0JOIN\0__";
-        }
-        return match;
-      }
-    ).replace(/(\?=)?__\x00JOIN\x00__(=\?([^?]+)\?[QqBb]\?)?/g, "").replace(/(=\?[^?]+\?[QqBb]\?[^?]*\?=)\s+(?==\?[^?]+\?[QqBb]\?[^?]*\?=)/g, "$1").replace(
-      /=\?([\w_\-*]+)\?([QqBb])\?([^?]*)\?=/g,
-      (m, charset, encoding, text) => decodeWord(charset, encoding, text)
-    );
-    if (joinString && result.indexOf("\uFFFD") >= 0) {
-      joinString = false;
-    } else {
-      return result;
-    }
-  }
-}
-function decodeURIComponentWithCharset(encodedStr, charset) {
-  charset = charset || "utf-8";
-  let encodedBytes = [];
-  for (let i = 0; i < encodedStr.length; i++) {
-    let c = encodedStr.charAt(i);
-    if (c === "%" && /^[a-f0-9]{2}/i.test(encodedStr.substr(i + 1, 2))) {
-      let byte = encodedStr.substr(i + 1, 2);
-      i += 2;
-      encodedBytes.push(parseInt(byte, 16));
-    } else if (c.charCodeAt(0) > 126) {
-      c = textEncoder.encode(c);
-      for (let j = 0; j < c.length; j++) {
-        encodedBytes.push(c[j]);
-      }
-    } else {
-      encodedBytes.push(c.charCodeAt(0));
-    }
-  }
-  const byteStr = new ArrayBuffer(encodedBytes.length);
-  const dataView = new DataView(byteStr);
-  for (let i = 0, len = encodedBytes.length; i < len; i++) {
-    dataView.setUint8(i, encodedBytes[i]);
-  }
-  return getDecoder(charset).decode(byteStr);
-}
-function decodeParameterValueContinuations(header) {
-  let paramKeys = /* @__PURE__ */ new Map();
-  Object.keys(header.params).forEach((key) => {
-    let match = key.match(/\*((\d+)\*?)?$/);
-    if (!match) {
-      return;
-    }
-    let actualKey = key.substr(0, match.index).toLowerCase();
-    let nr = Number(match[2]) || 0;
-    let paramVal;
-    if (!paramKeys.has(actualKey)) {
-      paramVal = {
-        charset: false,
-        values: []
-      };
-      paramKeys.set(actualKey, paramVal);
-    } else {
-      paramVal = paramKeys.get(actualKey);
-    }
-    let value = header.params[key];
-    if (nr === 0 && match[0].charAt(match[0].length - 1) === "*" && (match = value.match(/^([^']*)'[^']*'(.*)$/))) {
-      paramVal.charset = match[1] || "utf-8";
-      value = match[2];
-    }
-    paramVal.values.push({ nr, value });
-    delete header.params[key];
-  });
-  paramKeys.forEach((paramVal, key) => {
-    header.params[key] = decodeURIComponentWithCharset(
-      paramVal.values.sort((a, b) => a.nr - b.nr).map((a) => a.value).join(""),
-      paramVal.charset
-    );
-  });
-}
-
-// node_modules/postal-mime/src/pass-through-decoder.js
-var PassThroughDecoder = class {
-  constructor() {
-    this.chunks = [];
-  }
-  update(line) {
-    this.chunks.push(line);
-    this.chunks.push("\n");
-  }
-  finalize() {
-    return blobToArrayBuffer(new Blob(this.chunks, { type: "application/octet-stream" }));
-  }
-};
-
-// node_modules/postal-mime/src/base64-decoder.js
-var Base64Decoder = class {
-  constructor(opts) {
-    opts = opts || {};
-    this.decoder = opts.decoder || new TextDecoder();
-    this.maxChunkSize = 100 * 1024;
-    this.chunks = [];
-    this.remainder = "";
-  }
-  update(buffer) {
-    let str2 = this.decoder.decode(buffer);
-    str2 = str2.replace(/[^a-zA-Z0-9+\/]+/g, "");
-    this.remainder += str2;
-    if (this.remainder.length >= this.maxChunkSize) {
-      let allowedBytes = Math.floor(this.remainder.length / 4) * 4;
-      let base64Str;
-      if (allowedBytes === this.remainder.length) {
-        base64Str = this.remainder;
-        this.remainder = "";
-      } else {
-        base64Str = this.remainder.substr(0, allowedBytes);
-        this.remainder = this.remainder.substr(allowedBytes);
-      }
-      if (base64Str.length) {
-        this.chunks.push(decodeBase64(base64Str));
-      }
-    }
-  }
-  finalize() {
-    if (this.remainder && !/^=+$/.test(this.remainder)) {
-      this.chunks.push(decodeBase64(this.remainder));
-    }
-    return blobToArrayBuffer(new Blob(this.chunks, { type: "application/octet-stream" }));
-  }
-};
-
-// node_modules/postal-mime/src/qp-decoder.js
-var VALID_QP_REGEX = /^=[a-f0-9]{2}$/i;
-var QP_SPLIT_REGEX = /(?==[a-f0-9]{2})/i;
-var SOFT_LINE_BREAK_REGEX = /=\r?\n/g;
-var PARTIAL_QP_ENDING_REGEX = /=[a-fA-F0-9]?$/;
-var QPDecoder = class {
-  constructor(opts) {
-    opts = opts || {};
-    this.decoder = opts.decoder || new TextDecoder();
-    this.maxChunkSize = 100 * 1024;
-    this.remainder = "";
-    this.chunks = [];
-  }
-  decodeQPBytes(encodedBytes) {
-    let buf = new ArrayBuffer(encodedBytes.length);
-    let dataView = new DataView(buf);
-    for (let i = 0, len = encodedBytes.length; i < len; i++) {
-      dataView.setUint8(i, parseInt(encodedBytes[i], 16));
-    }
-    return buf;
-  }
-  decodeChunks(str2) {
-    str2 = str2.replace(SOFT_LINE_BREAK_REGEX, "");
-    let list = str2.split(QP_SPLIT_REGEX);
-    let encodedBytes = [];
-    for (let part of list) {
-      if (part.charAt(0) !== "=") {
-        if (encodedBytes.length) {
-          this.chunks.push(this.decodeQPBytes(encodedBytes));
-          encodedBytes = [];
-        }
-        this.chunks.push(part);
-        continue;
-      }
-      if (part.length === 3) {
-        if (VALID_QP_REGEX.test(part)) {
-          encodedBytes.push(part.substr(1));
-        } else {
-          if (encodedBytes.length) {
-            this.chunks.push(this.decodeQPBytes(encodedBytes));
-            encodedBytes = [];
-          }
-          this.chunks.push(part);
-        }
-        continue;
-      }
-      if (part.length > 3) {
-        const firstThree = part.substr(0, 3);
-        if (VALID_QP_REGEX.test(firstThree)) {
-          encodedBytes.push(part.substr(1, 2));
-          this.chunks.push(this.decodeQPBytes(encodedBytes));
-          encodedBytes = [];
-          part = part.substr(3);
-          this.chunks.push(part);
-        } else {
-          if (encodedBytes.length) {
-            this.chunks.push(this.decodeQPBytes(encodedBytes));
-            encodedBytes = [];
-          }
-          this.chunks.push(part);
-        }
-      }
-    }
-    if (encodedBytes.length) {
-      this.chunks.push(this.decodeQPBytes(encodedBytes));
-    }
-  }
-  update(buffer) {
-    let str2 = this.decoder.decode(buffer) + "\n";
-    str2 = this.remainder + str2;
-    if (str2.length < this.maxChunkSize) {
-      this.remainder = str2;
-      return;
-    }
-    this.remainder = "";
-    let partialEnding = str2.match(PARTIAL_QP_ENDING_REGEX);
-    if (partialEnding) {
-      if (partialEnding.index === 0) {
-        this.remainder = str2;
-        return;
-      }
-      this.remainder = str2.substr(partialEnding.index);
-      str2 = str2.substr(0, partialEnding.index);
-    }
-    this.decodeChunks(str2);
-  }
-  finalize() {
-    if (this.remainder.length) {
-      this.decodeChunks(this.remainder);
-      this.remainder = "";
-    }
-    return blobToArrayBuffer(new Blob(this.chunks, { type: "application/octet-stream" }));
-  }
-};
-
-// node_modules/postal-mime/src/mime-node.js
-var defaultDecoder = getDecoder();
-var MimeNode = class {
-  constructor(options) {
-    this.options = options || {};
-    this.postalMime = this.options.postalMime;
-    this.root = !!this.options.parentNode;
-    this.childNodes = [];
-    if (this.options.parentNode) {
-      this.parentNode = this.options.parentNode;
-      this.depth = this.parentNode.depth + 1;
-      if (this.depth > this.options.maxNestingDepth) {
-        throw new Error(`Maximum MIME nesting depth of ${this.options.maxNestingDepth} levels exceeded`);
-      }
-      this.options.parentNode.childNodes.push(this);
-    } else {
-      this.depth = 0;
-    }
-    this.state = "header";
-    this.headerLines = [];
-    this.headerSize = 0;
-    const parentMultipartType = this.options.parentMultipartType || null;
-    const defaultContentType = parentMultipartType === "digest" ? "message/rfc822" : "text/plain";
-    this.contentType = {
-      value: defaultContentType,
-      default: true
-    };
-    this.contentTransferEncoding = {
-      value: "8bit"
-    };
-    this.contentDisposition = {
-      value: ""
-    };
-    this.headers = [];
-    this.contentDecoder = false;
-  }
-  setupContentDecoder(transferEncoding) {
-    if (/base64/i.test(transferEncoding)) {
-      this.contentDecoder = new Base64Decoder();
-    } else if (/quoted-printable/i.test(transferEncoding)) {
-      this.contentDecoder = new QPDecoder({ decoder: getDecoder(this.contentType.parsed.params.charset) });
-    } else {
-      this.contentDecoder = new PassThroughDecoder();
-    }
-  }
-  async finalize() {
-    if (this.state === "finished") {
-      return;
-    }
-    if (this.state === "header") {
-      this.processHeaders();
-    }
-    let boundaries = this.postalMime.boundaries;
-    for (let i = boundaries.length - 1; i >= 0; i--) {
-      let boundary = boundaries[i];
-      if (boundary.node === this) {
-        boundaries.splice(i, 1);
-        break;
-      }
-    }
-    await this.finalizeChildNodes();
-    this.content = this.contentDecoder ? await this.contentDecoder.finalize() : null;
-    this.contentDecoder = false;
-    this.state = "finished";
-  }
-  async finalizeChildNodes() {
-    for (let childNode of this.childNodes) {
-      await childNode.finalize();
-    }
-  }
-  // Strip RFC 822 comments (parenthesized text) from structured header values
-  stripComments(str2) {
-    let result = "";
-    let depth = 0;
-    let escaped = false;
-    let inQuote = false;
-    for (let i = 0; i < str2.length; i++) {
-      const chr = str2.charAt(i);
-      if (escaped) {
-        if (depth === 0) {
-          result += chr;
-        }
-        escaped = false;
-        continue;
-      }
-      if (chr === "\\") {
-        escaped = true;
-        if (depth === 0) {
-          result += chr;
-        }
-        continue;
-      }
-      if (chr === '"' && depth === 0) {
-        inQuote = !inQuote;
-        result += chr;
-        continue;
-      }
-      if (!inQuote) {
-        if (chr === "(") {
-          depth++;
-          continue;
-        }
-        if (chr === ")" && depth > 0) {
-          depth--;
-          continue;
-        }
-      }
-      if (depth === 0) {
-        result += chr;
-      }
-    }
-    return result;
-  }
-  parseStructuredHeader(str2) {
-    str2 = this.stripComments(str2);
-    let response = {
-      value: false,
-      params: {}
-    };
-    let key = false;
-    let value = "";
-    let stage = "value";
-    let quote = false;
-    let escaped = false;
-    let chr;
-    for (let i = 0, len = str2.length; i < len; i++) {
-      chr = str2.charAt(i);
-      switch (stage) {
-        case "key":
-          if (chr === "=") {
-            key = value.trim().toLowerCase();
-            stage = "value";
-            value = "";
-            break;
-          }
-          value += chr;
-          break;
-        case "value":
-          if (escaped) {
-            value += chr;
-          } else if (chr === "\\") {
-            escaped = true;
-            continue;
-          } else if (quote && chr === quote) {
-            quote = false;
-          } else if (!quote && chr === '"') {
-            quote = chr;
-          } else if (!quote && chr === ";") {
-            if (key === false) {
-              response.value = value.trim();
-            } else {
-              response.params[key] = value.trim();
-            }
-            stage = "key";
-            value = "";
-          } else {
-            value += chr;
-          }
-          escaped = false;
-          break;
-      }
-    }
-    value = value.trim();
-    if (stage === "value") {
-      if (key === false) {
-        response.value = value;
-      } else {
-        response.params[key] = value;
-      }
-    } else if (value) {
-      response.params[value.toLowerCase()] = "";
-    }
-    if (response.value) {
-      response.value = response.value.toLowerCase();
-    }
-    decodeParameterValueContinuations(response);
-    return response;
-  }
-  decodeFlowedText(str2, delSp) {
-    return str2.split(/\r?\n/).reduce((previousValue, currentValue) => {
-      if (previousValue.endsWith(" ") && previousValue !== "-- " && !previousValue.endsWith("\n-- ")) {
-        if (delSp) {
-          return previousValue.slice(0, -1) + currentValue;
-        } else {
-          return previousValue + currentValue;
-        }
-      } else {
-        return previousValue + "\n" + currentValue;
-      }
-    }).replace(/^ /gm, "");
-  }
-  getTextContent() {
-    if (!this.content) {
-      return "";
-    }
-    let str2 = getDecoder(this.contentType.parsed.params.charset).decode(this.content);
-    if (/^flowed$/i.test(this.contentType.parsed.params.format)) {
-      str2 = this.decodeFlowedText(str2, /^yes$/i.test(this.contentType.parsed.params.delsp));
-    }
-    return str2;
-  }
-  processHeaders() {
-    for (let i = this.headerLines.length - 1; i >= 0; i--) {
-      let line = this.headerLines[i];
-      if (i && /^\s/.test(line)) {
-        this.headerLines[i - 1] += "\n" + line;
-        this.headerLines.splice(i, 1);
-      }
-    }
-    this.rawHeaderLines = [];
-    for (let i = this.headerLines.length - 1; i >= 0; i--) {
-      let rawLine = this.headerLines[i];
-      let sep = rawLine.indexOf(":");
-      let rawKey = sep < 0 ? rawLine.trim() : rawLine.substr(0, sep).trim();
-      this.rawHeaderLines.push({
-        key: rawKey.toLowerCase(),
-        line: rawLine
-      });
-      let normalizedLine = rawLine.replace(/\s+/g, " ");
-      sep = normalizedLine.indexOf(":");
-      let key = sep < 0 ? normalizedLine.trim() : normalizedLine.substr(0, sep).trim();
-      let value = sep < 0 ? "" : normalizedLine.substr(sep + 1).trim();
-      this.headers.push({ key: key.toLowerCase(), originalKey: key, value });
-      switch (key.toLowerCase()) {
-        case "content-type":
-          if (this.contentType.default) {
-            this.contentType = { value, parsed: {} };
-          }
-          break;
-        case "content-transfer-encoding":
-          this.contentTransferEncoding = { value, parsed: {} };
-          break;
-        case "content-disposition":
-          this.contentDisposition = { value, parsed: {} };
-          break;
-        case "content-id":
-          this.contentId = value;
-          break;
-        case "content-description":
-          this.contentDescription = value;
-          break;
-      }
-    }
-    this.contentType.parsed = this.parseStructuredHeader(this.contentType.value);
-    this.contentType.multipart = /^multipart\//i.test(this.contentType.parsed.value) ? this.contentType.parsed.value.substr(this.contentType.parsed.value.indexOf("/") + 1) : false;
-    if (this.contentType.multipart && this.contentType.parsed.params.boundary) {
-      this.postalMime.boundaries.push({
-        value: textEncoder.encode(this.contentType.parsed.params.boundary),
-        node: this
-      });
-    }
-    this.contentDisposition.parsed = this.parseStructuredHeader(this.contentDisposition.value);
-    this.contentTransferEncoding.encoding = this.contentTransferEncoding.value.toLowerCase().split(/[^\w-]/).shift();
-    this.setupContentDecoder(this.contentTransferEncoding.encoding);
-  }
-  feed(line) {
-    switch (this.state) {
-      case "header":
-        if (!line.length) {
-          this.state = "body";
-          return this.processHeaders();
-        }
-        this.headerSize += line.length;
-        if (this.headerSize > this.options.maxHeadersSize) {
-          let error = new Error(`Maximum header size of ${this.options.maxHeadersSize} bytes exceeded`);
-          throw error;
-        }
-        this.headerLines.push(defaultDecoder.decode(line));
-        break;
-      case "body": {
-        this.contentDecoder.update(line);
-      }
-    }
-  }
-};
-
-// node_modules/postal-mime/src/html-entities.js
-var htmlEntities = {
-  "&AElig": "\xC6",
-  "&AElig;": "\xC6",
-  "&AMP": "&",
-  "&AMP;": "&",
-  "&Aacute": "\xC1",
-  "&Aacute;": "\xC1",
-  "&Abreve;": "\u0102",
-  "&Acirc": "\xC2",
-  "&Acirc;": "\xC2",
-  "&Acy;": "\u0410",
-  "&Afr;": "\u{1D504}",
-  "&Agrave": "\xC0",
-  "&Agrave;": "\xC0",
-  "&Alpha;": "\u0391",
-  "&Amacr;": "\u0100",
-  "&And;": "\u2A53",
-  "&Aogon;": "\u0104",
-  "&Aopf;": "\u{1D538}",
-  "&ApplyFunction;": "\u2061",
-  "&Aring": "\xC5",
-  "&Aring;": "\xC5",
-  "&Ascr;": "\u{1D49C}",
-  "&Assign;": "\u2254",
-  "&Atilde": "\xC3",
-  "&Atilde;": "\xC3",
-  "&Auml": "\xC4",
-  "&Auml;": "\xC4",
-  "&Backslash;": "\u2216",
-  "&Barv;": "\u2AE7",
-  "&Barwed;": "\u2306",
-  "&Bcy;": "\u0411",
-  "&Because;": "\u2235",
-  "&Bernoullis;": "\u212C",
-  "&Beta;": "\u0392",
-  "&Bfr;": "\u{1D505}",
-  "&Bopf;": "\u{1D539}",
-  "&Breve;": "\u02D8",
-  "&Bscr;": "\u212C",
-  "&Bumpeq;": "\u224E",
-  "&CHcy;": "\u0427",
-  "&COPY": "\xA9",
-  "&COPY;": "\xA9",
-  "&Cacute;": "\u0106",
-  "&Cap;": "\u22D2",
-  "&CapitalDifferentialD;": "\u2145",
-  "&Cayleys;": "\u212D",
-  "&Ccaron;": "\u010C",
-  "&Ccedil": "\xC7",
-  "&Ccedil;": "\xC7",
-  "&Ccirc;": "\u0108",
-  "&Cconint;": "\u2230",
-  "&Cdot;": "\u010A",
-  "&Cedilla;": "\xB8",
-  "&CenterDot;": "\xB7",
-  "&Cfr;": "\u212D",
-  "&Chi;": "\u03A7",
-  "&CircleDot;": "\u2299",
-  "&CircleMinus;": "\u2296",
-  "&CirclePlus;": "\u2295",
-  "&CircleTimes;": "\u2297",
-  "&ClockwiseContourIntegral;": "\u2232",
-  "&CloseCurlyDoubleQuote;": "\u201D",
-  "&CloseCurlyQuote;": "\u2019",
-  "&Colon;": "\u2237",
-  "&Colone;": "\u2A74",
-  "&Congruent;": "\u2261",
-  "&Conint;": "\u222F",
-  "&ContourIntegral;": "\u222E",
-  "&Copf;": "\u2102",
-  "&Coproduct;": "\u2210",
-  "&CounterClockwiseContourIntegral;": "\u2233",
-  "&Cross;": "\u2A2F",
-  "&Cscr;": "\u{1D49E}",
-  "&Cup;": "\u22D3",
-  "&CupCap;": "\u224D",
-  "&DD;": "\u2145",
-  "&DDotrahd;": "\u2911",
-  "&DJcy;": "\u0402",
-  "&DScy;": "\u0405",
-  "&DZcy;": "\u040F",
-  "&Dagger;": "\u2021",
-  "&Darr;": "\u21A1",
-  "&Dashv;": "\u2AE4",
-  "&Dcaron;": "\u010E",
-  "&Dcy;": "\u0414",
-  "&Del;": "\u2207",
-  "&Delta;": "\u0394",
-  "&Dfr;": "\u{1D507}",
-  "&DiacriticalAcute;": "\xB4",
-  "&DiacriticalDot;": "\u02D9",
-  "&DiacriticalDoubleAcute;": "\u02DD",
-  "&DiacriticalGrave;": "`",
-  "&DiacriticalTilde;": "\u02DC",
-  "&Diamond;": "\u22C4",
-  "&DifferentialD;": "\u2146",
-  "&Dopf;": "\u{1D53B}",
-  "&Dot;": "\xA8",
-  "&DotDot;": "\u20DC",
-  "&DotEqual;": "\u2250",
-  "&DoubleContourIntegral;": "\u222F",
-  "&DoubleDot;": "\xA8",
-  "&DoubleDownArrow;": "\u21D3",
-  "&DoubleLeftArrow;": "\u21D0",
-  "&DoubleLeftRightArrow;": "\u21D4",
-  "&DoubleLeftTee;": "\u2AE4",
-  "&DoubleLongLeftArrow;": "\u27F8",
-  "&DoubleLongLeftRightArrow;": "\u27FA",
-  "&DoubleLongRightArrow;": "\u27F9",
-  "&DoubleRightArrow;": "\u21D2",
-  "&DoubleRightTee;": "\u22A8",
-  "&DoubleUpArrow;": "\u21D1",
-  "&DoubleUpDownArrow;": "\u21D5",
-  "&DoubleVerticalBar;": "\u2225",
-  "&DownArrow;": "\u2193",
-  "&DownArrowBar;": "\u2913",
-  "&DownArrowUpArrow;": "\u21F5",
-  "&DownBreve;": "\u0311",
-  "&DownLeftRightVector;": "\u2950",
-  "&DownLeftTeeVector;": "\u295E",
-  "&DownLeftVector;": "\u21BD",
-  "&DownLeftVectorBar;": "\u2956",
-  "&DownRightTeeVector;": "\u295F",
-  "&DownRightVector;": "\u21C1",
-  "&DownRightVectorBar;": "\u2957",
-  "&DownTee;": "\u22A4",
-  "&DownTeeArrow;": "\u21A7",
-  "&Downarrow;": "\u21D3",
-  "&Dscr;": "\u{1D49F}",
-  "&Dstrok;": "\u0110",
-  "&ENG;": "\u014A",
-  "&ETH": "\xD0",
-  "&ETH;": "\xD0",
-  "&Eacute": "\xC9",
-  "&Eacute;": "\xC9",
-  "&Ecaron;": "\u011A",
-  "&Ecirc": "\xCA",
-  "&Ecirc;": "\xCA",
-  "&Ecy;": "\u042D",
-  "&Edot;": "\u0116",
-  "&Efr;": "\u{1D508}",
-  "&Egrave": "\xC8",
-  "&Egrave;": "\xC8",
-  "&Element;": "\u2208",
-  "&Emacr;": "\u0112",
-  "&EmptySmallSquare;": "\u25FB",
-  "&EmptyVerySmallSquare;": "\u25AB",
-  "&Eogon;": "\u0118",
-  "&Eopf;": "\u{1D53C}",
-  "&Epsilon;": "\u0395",
-  "&Equal;": "\u2A75",
-  "&EqualTilde;": "\u2242",
-  "&Equilibrium;": "\u21CC",
-  "&Escr;": "\u2130",
-  "&Esim;": "\u2A73",
-  "&Eta;": "\u0397",
-  "&Euml": "\xCB",
-  "&Euml;": "\xCB",
-  "&Exists;": "\u2203",
-  "&ExponentialE;": "\u2147",
-  "&Fcy;": "\u0424",
-  "&Ffr;": "\u{1D509}",
-  "&FilledSmallSquare;": "\u25FC",
-  "&FilledVerySmallSquare;": "\u25AA",
-  "&Fopf;": "\u{1D53D}",
-  "&ForAll;": "\u2200",
-  "&Fouriertrf;": "\u2131",
-  "&Fscr;": "\u2131",
-  "&GJcy;": "\u0403",
-  "&GT": ">",
-  "&GT;": ">",
-  "&Gamma;": "\u0393",
-  "&Gammad;": "\u03DC",
-  "&Gbreve;": "\u011E",
-  "&Gcedil;": "\u0122",
-  "&Gcirc;": "\u011C",
-  "&Gcy;": "\u0413",
-  "&Gdot;": "\u0120",
-  "&Gfr;": "\u{1D50A}",
-  "&Gg;": "\u22D9",
-  "&Gopf;": "\u{1D53E}",
-  "&GreaterEqual;": "\u2265",
-  "&GreaterEqualLess;": "\u22DB",
-  "&GreaterFullEqual;": "\u2267",
-  "&GreaterGreater;": "\u2AA2",
-  "&GreaterLess;": "\u2277",
-  "&GreaterSlantEqual;": "\u2A7E",
-  "&GreaterTilde;": "\u2273",
-  "&Gscr;": "\u{1D4A2}",
-  "&Gt;": "\u226B",
-  "&HARDcy;": "\u042A",
-  "&Hacek;": "\u02C7",
-  "&Hat;": "^",
-  "&Hcirc;": "\u0124",
-  "&Hfr;": "\u210C",
-  "&HilbertSpace;": "\u210B",
-  "&Hopf;": "\u210D",
-  "&HorizontalLine;": "\u2500",
-  "&Hscr;": "\u210B",
-  "&Hstrok;": "\u0126",
-  "&HumpDownHump;": "\u224E",
-  "&HumpEqual;": "\u224F",
-  "&IEcy;": "\u0415",
-  "&IJlig;": "\u0132",
-  "&IOcy;": "\u0401",
-  "&Iacute": "\xCD",
-  "&Iacute;": "\xCD",
-  "&Icirc": "\xCE",
-  "&Icirc;": "\xCE",
-  "&Icy;": "\u0418",
-  "&Idot;": "\u0130",
-  "&Ifr;": "\u2111",
-  "&Igrave": "\xCC",
-  "&Igrave;": "\xCC",
-  "&Im;": "\u2111",
-  "&Imacr;": "\u012A",
-  "&ImaginaryI;": "\u2148",
-  "&Implies;": "\u21D2",
-  "&Int;": "\u222C",
-  "&Integral;": "\u222B",
-  "&Intersection;": "\u22C2",
-  "&InvisibleComma;": "\u2063",
-  "&InvisibleTimes;": "\u2062",
-  "&Iogon;": "\u012E",
-  "&Iopf;": "\u{1D540}",
-  "&Iota;": "\u0399",
-  "&Iscr;": "\u2110",
-  "&Itilde;": "\u0128",
-  "&Iukcy;": "\u0406",
-  "&Iuml": "\xCF",
-  "&Iuml;": "\xCF",
-  "&Jcirc;": "\u0134",
-  "&Jcy;": "\u0419",
-  "&Jfr;": "\u{1D50D}",
-  "&Jopf;": "\u{1D541}",
-  "&Jscr;": "\u{1D4A5}",
-  "&Jsercy;": "\u0408",
-  "&Jukcy;": "\u0404",
-  "&KHcy;": "\u0425",
-  "&KJcy;": "\u040C",
-  "&Kappa;": "\u039A",
-  "&Kcedil;": "\u0136",
-  "&Kcy;": "\u041A",
-  "&Kfr;": "\u{1D50E}",
-  "&Kopf;": "\u{1D542}",
-  "&Kscr;": "\u{1D4A6}",
-  "&LJcy;": "\u0409",
-  "&LT": "<",
-  "&LT;": "<",
-  "&Lacute;": "\u0139",
-  "&Lambda;": "\u039B",
-  "&Lang;": "\u27EA",
-  "&Laplacetrf;": "\u2112",
-  "&Larr;": "\u219E",
-  "&Lcaron;": "\u013D",
-  "&Lcedil;": "\u013B",
-  "&Lcy;": "\u041B",
-  "&LeftAngleBracket;": "\u27E8",
-  "&LeftArrow;": "\u2190",
-  "&LeftArrowBar;": "\u21E4",
-  "&LeftArrowRightArrow;": "\u21C6",
-  "&LeftCeiling;": "\u2308",
-  "&LeftDoubleBracket;": "\u27E6",
-  "&LeftDownTeeVector;": "\u2961",
-  "&LeftDownVector;": "\u21C3",
-  "&LeftDownVectorBar;": "\u2959",
-  "&LeftFloor;": "\u230A",
-  "&LeftRightArrow;": "\u2194",
-  "&LeftRightVector;": "\u294E",
-  "&LeftTee;": "\u22A3",
-  "&LeftTeeArrow;": "\u21A4",
-  "&LeftTeeVector;": "\u295A",
-  "&LeftTriangle;": "\u22B2",
-  "&LeftTriangleBar;": "\u29CF",
-  "&LeftTriangleEqual;": "\u22B4",
-  "&LeftUpDownVector;": "\u2951",
-  "&LeftUpTeeVector;": "\u2960",
-  "&LeftUpVector;": "\u21BF",
-  "&LeftUpVectorBar;": "\u2958",
-  "&LeftVector;": "\u21BC",
-  "&LeftVectorBar;": "\u2952",
-  "&Leftarrow;": "\u21D0",
-  "&Leftrightarrow;": "\u21D4",
-  "&LessEqualGreater;": "\u22DA",
-  "&LessFullEqual;": "\u2266",
-  "&LessGreater;": "\u2276",
-  "&LessLess;": "\u2AA1",
-  "&LessSlantEqual;": "\u2A7D",
-  "&LessTilde;": "\u2272",
-  "&Lfr;": "\u{1D50F}",
-  "&Ll;": "\u22D8",
-  "&Lleftarrow;": "\u21DA",
-  "&Lmidot;": "\u013F",
-  "&LongLeftArrow;": "\u27F5",
-  "&LongLeftRightArrow;": "\u27F7",
-  "&LongRightArrow;": "\u27F6",
-  "&Longleftarrow;": "\u27F8",
-  "&Longleftrightarrow;": "\u27FA",
-  "&Longrightarrow;": "\u27F9",
-  "&Lopf;": "\u{1D543}",
-  "&LowerLeftArrow;": "\u2199",
-  "&LowerRightArrow;": "\u2198",
-  "&Lscr;": "\u2112",
-  "&Lsh;": "\u21B0",
-  "&Lstrok;": "\u0141",
-  "&Lt;": "\u226A",
-  "&Map;": "\u2905",
-  "&Mcy;": "\u041C",
-  "&MediumSpace;": "\u205F",
-  "&Mellintrf;": "\u2133",
-  "&Mfr;": "\u{1D510}",
-  "&MinusPlus;": "\u2213",
-  "&Mopf;": "\u{1D544}",
-  "&Mscr;": "\u2133",
-  "&Mu;": "\u039C",
-  "&NJcy;": "\u040A",
-  "&Nacute;": "\u0143",
-  "&Ncaron;": "\u0147",
-  "&Ncedil;": "\u0145",
-  "&Ncy;": "\u041D",
-  "&NegativeMediumSpace;": "\u200B",
-  "&NegativeThickSpace;": "\u200B",
-  "&NegativeThinSpace;": "\u200B",
-  "&NegativeVeryThinSpace;": "\u200B",
-  "&NestedGreaterGreater;": "\u226B",
-  "&NestedLessLess;": "\u226A",
-  "&NewLine;": "\n",
-  "&Nfr;": "\u{1D511}",
-  "&NoBreak;": "\u2060",
-  "&NonBreakingSpace;": "\xA0",
-  "&Nopf;": "\u2115",
-  "&Not;": "\u2AEC",
-  "&NotCongruent;": "\u2262",
-  "&NotCupCap;": "\u226D",
-  "&NotDoubleVerticalBar;": "\u2226",
-  "&NotElement;": "\u2209",
-  "&NotEqual;": "\u2260",
-  "&NotEqualTilde;": "\u2242\u0338",
-  "&NotExists;": "\u2204",
-  "&NotGreater;": "\u226F",
-  "&NotGreaterEqual;": "\u2271",
-  "&NotGreaterFullEqual;": "\u2267\u0338",
-  "&NotGreaterGreater;": "\u226B\u0338",
-  "&NotGreaterLess;": "\u2279",
-  "&NotGreaterSlantEqual;": "\u2A7E\u0338",
-  "&NotGreaterTilde;": "\u2275",
-  "&NotHumpDownHump;": "\u224E\u0338",
-  "&NotHumpEqual;": "\u224F\u0338",
-  "&NotLeftTriangle;": "\u22EA",
-  "&NotLeftTriangleBar;": "\u29CF\u0338",
-  "&NotLeftTriangleEqual;": "\u22EC",
-  "&NotLess;": "\u226E",
-  "&NotLessEqual;": "\u2270",
-  "&NotLessGreater;": "\u2278",
-  "&NotLessLess;": "\u226A\u0338",
-  "&NotLessSlantEqual;": "\u2A7D\u0338",
-  "&NotLessTilde;": "\u2274",
-  "&NotNestedGreaterGreater;": "\u2AA2\u0338",
-  "&NotNestedLessLess;": "\u2AA1\u0338",
-  "&NotPrecedes;": "\u2280",
-  "&NotPrecedesEqual;": "\u2AAF\u0338",
-  "&NotPrecedesSlantEqual;": "\u22E0",
-  "&NotReverseElement;": "\u220C",
-  "&NotRightTriangle;": "\u22EB",
-  "&NotRightTriangleBar;": "\u29D0\u0338",
-  "&NotRightTriangleEqual;": "\u22ED",
-  "&NotSquareSubset;": "\u228F\u0338",
-  "&NotSquareSubsetEqual;": "\u22E2",
-  "&NotSquareSuperset;": "\u2290\u0338",
-  "&NotSquareSupersetEqual;": "\u22E3",
-  "&NotSubset;": "\u2282\u20D2",
-  "&NotSubsetEqual;": "\u2288",
-  "&NotSucceeds;": "\u2281",
-  "&NotSucceedsEqual;": "\u2AB0\u0338",
-  "&NotSucceedsSlantEqual;": "\u22E1",
-  "&NotSucceedsTilde;": "\u227F\u0338",
-  "&NotSuperset;": "\u2283\u20D2",
-  "&NotSupersetEqual;": "\u2289",
-  "&NotTilde;": "\u2241",
-  "&NotTildeEqual;": "\u2244",
-  "&NotTildeFullEqual;": "\u2247",
-  "&NotTildeTilde;": "\u2249",
-  "&NotVerticalBar;": "\u2224",
-  "&Nscr;": "\u{1D4A9}",
-  "&Ntilde": "\xD1",
-  "&Ntilde;": "\xD1",
-  "&Nu;": "\u039D",
-  "&OElig;": "\u0152",
-  "&Oacute": "\xD3",
-  "&Oacute;": "\xD3",
-  "&Ocirc": "\xD4",
-  "&Ocirc;": "\xD4",
-  "&Ocy;": "\u041E",
-  "&Odblac;": "\u0150",
-  "&Ofr;": "\u{1D512}",
-  "&Ograve": "\xD2",
-  "&Ograve;": "\xD2",
-  "&Omacr;": "\u014C",
-  "&Omega;": "\u03A9",
-  "&Omicron;": "\u039F",
-  "&Oopf;": "\u{1D546}",
-  "&OpenCurlyDoubleQuote;": "\u201C",
-  "&OpenCurlyQuote;": "\u2018",
-  "&Or;": "\u2A54",
-  "&Oscr;": "\u{1D4AA}",
-  "&Oslash": "\xD8",
-  "&Oslash;": "\xD8",
-  "&Otilde": "\xD5",
-  "&Otilde;": "\xD5",
-  "&Otimes;": "\u2A37",
-  "&Ouml": "\xD6",
-  "&Ouml;": "\xD6",
-  "&OverBar;": "\u203E",
-  "&OverBrace;": "\u23DE",
-  "&OverBracket;": "\u23B4",
-  "&OverParenthesis;": "\u23DC",
-  "&PartialD;": "\u2202",
-  "&Pcy;": "\u041F",
-  "&Pfr;": "\u{1D513}",
-  "&Phi;": "\u03A6",
-  "&Pi;": "\u03A0",
-  "&PlusMinus;": "\xB1",
-  "&Poincareplane;": "\u210C",
-  "&Popf;": "\u2119",
-  "&Pr;": "\u2ABB",
-  "&Precedes;": "\u227A",
-  "&PrecedesEqual;": "\u2AAF",
-  "&PrecedesSlantEqual;": "\u227C",
-  "&PrecedesTilde;": "\u227E",
-  "&Prime;": "\u2033",
-  "&Product;": "\u220F",
-  "&Proportion;": "\u2237",
-  "&Proportional;": "\u221D",
-  "&Pscr;": "\u{1D4AB}",
-  "&Psi;": "\u03A8",
-  "&QUOT": '"',
-  "&QUOT;": '"',
-  "&Qfr;": "\u{1D514}",
-  "&Qopf;": "\u211A",
-  "&Qscr;": "\u{1D4AC}",
-  "&RBarr;": "\u2910",
-  "&REG": "\xAE",
-  "&REG;": "\xAE",
-  "&Racute;": "\u0154",
-  "&Rang;": "\u27EB",
-  "&Rarr;": "\u21A0",
-  "&Rarrtl;": "\u2916",
-  "&Rcaron;": "\u0158",
-  "&Rcedil;": "\u0156",
-  "&Rcy;": "\u0420",
-  "&Re;": "\u211C",
-  "&ReverseElement;": "\u220B",
-  "&ReverseEquilibrium;": "\u21CB",
-  "&ReverseUpEquilibrium;": "\u296F",
-  "&Rfr;": "\u211C",
-  "&Rho;": "\u03A1",
-  "&RightAngleBracket;": "\u27E9",
-  "&RightArrow;": "\u2192",
-  "&RightArrowBar;": "\u21E5",
-  "&RightArrowLeftArrow;": "\u21C4",
-  "&RightCeiling;": "\u2309",
-  "&RightDoubleBracket;": "\u27E7",
-  "&RightDownTeeVector;": "\u295D",
-  "&RightDownVector;": "\u21C2",
-  "&RightDownVectorBar;": "\u2955",
-  "&RightFloor;": "\u230B",
-  "&RightTee;": "\u22A2",
-  "&RightTeeArrow;": "\u21A6",
-  "&RightTeeVector;": "\u295B",
-  "&RightTriangle;": "\u22B3",
-  "&RightTriangleBar;": "\u29D0",
-  "&RightTriangleEqual;": "\u22B5",
-  "&RightUpDownVector;": "\u294F",
-  "&RightUpTeeVector;": "\u295C",
-  "&RightUpVector;": "\u21BE",
-  "&RightUpVectorBar;": "\u2954",
-  "&RightVector;": "\u21C0",
-  "&RightVectorBar;": "\u2953",
-  "&Rightarrow;": "\u21D2",
-  "&Ropf;": "\u211D",
-  "&RoundImplies;": "\u2970",
-  "&Rrightarrow;": "\u21DB",
-  "&Rscr;": "\u211B",
-  "&Rsh;": "\u21B1",
-  "&RuleDelayed;": "\u29F4",
-  "&SHCHcy;": "\u0429",
-  "&SHcy;": "\u0428",
-  "&SOFTcy;": "\u042C",
-  "&Sacute;": "\u015A",
-  "&Sc;": "\u2ABC",
-  "&Scaron;": "\u0160",
-  "&Scedil;": "\u015E",
-  "&Scirc;": "\u015C",
-  "&Scy;": "\u0421",
-  "&Sfr;": "\u{1D516}",
-  "&ShortDownArrow;": "\u2193",
-  "&ShortLeftArrow;": "\u2190",
-  "&ShortRightArrow;": "\u2192",
-  "&ShortUpArrow;": "\u2191",
-  "&Sigma;": "\u03A3",
-  "&SmallCircle;": "\u2218",
-  "&Sopf;": "\u{1D54A}",
-  "&Sqrt;": "\u221A",
-  "&Square;": "\u25A1",
-  "&SquareIntersection;": "\u2293",
-  "&SquareSubset;": "\u228F",
-  "&SquareSubsetEqual;": "\u2291",
-  "&SquareSuperset;": "\u2290",
-  "&SquareSupersetEqual;": "\u2292",
-  "&SquareUnion;": "\u2294",
-  "&Sscr;": "\u{1D4AE}",
-  "&Star;": "\u22C6",
-  "&Sub;": "\u22D0",
-  "&Subset;": "\u22D0",
-  "&SubsetEqual;": "\u2286",
-  "&Succeeds;": "\u227B",
-  "&SucceedsEqual;": "\u2AB0",
-  "&SucceedsSlantEqual;": "\u227D",
-  "&SucceedsTilde;": "\u227F",
-  "&SuchThat;": "\u220B",
-  "&Sum;": "\u2211",
-  "&Sup;": "\u22D1",
-  "&Superset;": "\u2283",
-  "&SupersetEqual;": "\u2287",
-  "&Supset;": "\u22D1",
-  "&THORN": "\xDE",
-  "&THORN;": "\xDE",
-  "&TRADE;": "\u2122",
-  "&TSHcy;": "\u040B",
-  "&TScy;": "\u0426",
-  "&Tab;": "	",
-  "&Tau;": "\u03A4",
-  "&Tcaron;": "\u0164",
-  "&Tcedil;": "\u0162",
-  "&Tcy;": "\u0422",
-  "&Tfr;": "\u{1D517}",
-  "&Therefore;": "\u2234",
-  "&Theta;": "\u0398",
-  "&ThickSpace;": "\u205F\u200A",
-  "&ThinSpace;": "\u2009",
-  "&Tilde;": "\u223C",
-  "&TildeEqual;": "\u2243",
-  "&TildeFullEqual;": "\u2245",
-  "&TildeTilde;": "\u2248",
-  "&Topf;": "\u{1D54B}",
-  "&TripleDot;": "\u20DB",
-  "&Tscr;": "\u{1D4AF}",
-  "&Tstrok;": "\u0166",
-  "&Uacute": "\xDA",
-  "&Uacute;": "\xDA",
-  "&Uarr;": "\u219F",
-  "&Uarrocir;": "\u2949",
-  "&Ubrcy;": "\u040E",
-  "&Ubreve;": "\u016C",
-  "&Ucirc": "\xDB",
-  "&Ucirc;": "\xDB",
-  "&Ucy;": "\u0423",
-  "&Udblac;": "\u0170",
-  "&Ufr;": "\u{1D518}",
-  "&Ugrave": "\xD9",
-  "&Ugrave;": "\xD9",
-  "&Umacr;": "\u016A",
-  "&UnderBar;": "_",
-  "&UnderBrace;": "\u23DF",
-  "&UnderBracket;": "\u23B5",
-  "&UnderParenthesis;": "\u23DD",
-  "&Union;": "\u22C3",
-  "&UnionPlus;": "\u228E",
-  "&Uogon;": "\u0172",
-  "&Uopf;": "\u{1D54C}",
-  "&UpArrow;": "\u2191",
-  "&UpArrowBar;": "\u2912",
-  "&UpArrowDownArrow;": "\u21C5",
-  "&UpDownArrow;": "\u2195",
-  "&UpEquilibrium;": "\u296E",
-  "&UpTee;": "\u22A5",
-  "&UpTeeArrow;": "\u21A5",
-  "&Uparrow;": "\u21D1",
-  "&Updownarrow;": "\u21D5",
-  "&UpperLeftArrow;": "\u2196",
-  "&UpperRightArrow;": "\u2197",
-  "&Upsi;": "\u03D2",
-  "&Upsilon;": "\u03A5",
-  "&Uring;": "\u016E",
-  "&Uscr;": "\u{1D4B0}",
-  "&Utilde;": "\u0168",
-  "&Uuml": "\xDC",
-  "&Uuml;": "\xDC",
-  "&VDash;": "\u22AB",
-  "&Vbar;": "\u2AEB",
-  "&Vcy;": "\u0412",
-  "&Vdash;": "\u22A9",
-  "&Vdashl;": "\u2AE6",
-  "&Vee;": "\u22C1",
-  "&Verbar;": "\u2016",
-  "&Vert;": "\u2016",
-  "&VerticalBar;": "\u2223",
-  "&VerticalLine;": "|",
-  "&VerticalSeparator;": "\u2758",
-  "&VerticalTilde;": "\u2240",
-  "&VeryThinSpace;": "\u200A",
-  "&Vfr;": "\u{1D519}",
-  "&Vopf;": "\u{1D54D}",
-  "&Vscr;": "\u{1D4B1}",
-  "&Vvdash;": "\u22AA",
-  "&Wcirc;": "\u0174",
-  "&Wedge;": "\u22C0",
-  "&Wfr;": "\u{1D51A}",
-  "&Wopf;": "\u{1D54E}",
-  "&Wscr;": "\u{1D4B2}",
-  "&Xfr;": "\u{1D51B}",
-  "&Xi;": "\u039E",
-  "&Xopf;": "\u{1D54F}",
-  "&Xscr;": "\u{1D4B3}",
-  "&YAcy;": "\u042F",
-  "&YIcy;": "\u0407",
-  "&YUcy;": "\u042E",
-  "&Yacute": "\xDD",
-  "&Yacute;": "\xDD",
-  "&Ycirc;": "\u0176",
-  "&Ycy;": "\u042B",
-  "&Yfr;": "\u{1D51C}",
-  "&Yopf;": "\u{1D550}",
-  "&Yscr;": "\u{1D4B4}",
-  "&Yuml;": "\u0178",
-  "&ZHcy;": "\u0416",
-  "&Zacute;": "\u0179",
-  "&Zcaron;": "\u017D",
-  "&Zcy;": "\u0417",
-  "&Zdot;": "\u017B",
-  "&ZeroWidthSpace;": "\u200B",
-  "&Zeta;": "\u0396",
-  "&Zfr;": "\u2128",
-  "&Zopf;": "\u2124",
-  "&Zscr;": "\u{1D4B5}",
-  "&aacute": "\xE1",
-  "&aacute;": "\xE1",
-  "&abreve;": "\u0103",
-  "&ac;": "\u223E",
-  "&acE;": "\u223E\u0333",
-  "&acd;": "\u223F",
-  "&acirc": "\xE2",
-  "&acirc;": "\xE2",
-  "&acute": "\xB4",
-  "&acute;": "\xB4",
-  "&acy;": "\u0430",
-  "&aelig": "\xE6",
-  "&aelig;": "\xE6",
-  "&af;": "\u2061",
-  "&afr;": "\u{1D51E}",
-  "&agrave": "\xE0",
-  "&agrave;": "\xE0",
-  "&alefsym;": "\u2135",
-  "&aleph;": "\u2135",
-  "&alpha;": "\u03B1",
-  "&amacr;": "\u0101",
-  "&amalg;": "\u2A3F",
-  "&amp": "&",
-  "&amp;": "&",
-  "&and;": "\u2227",
-  "&andand;": "\u2A55",
-  "&andd;": "\u2A5C",
-  "&andslope;": "\u2A58",
-  "&andv;": "\u2A5A",
-  "&ang;": "\u2220",
-  "&ange;": "\u29A4",
-  "&angle;": "\u2220",
-  "&angmsd;": "\u2221",
-  "&angmsdaa;": "\u29A8",
-  "&angmsdab;": "\u29A9",
-  "&angmsdac;": "\u29AA",
-  "&angmsdad;": "\u29AB",
-  "&angmsdae;": "\u29AC",
-  "&angmsdaf;": "\u29AD",
-  "&angmsdag;": "\u29AE",
-  "&angmsdah;": "\u29AF",
-  "&angrt;": "\u221F",
-  "&angrtvb;": "\u22BE",
-  "&angrtvbd;": "\u299D",
-  "&angsph;": "\u2222",
-  "&angst;": "\xC5",
-  "&angzarr;": "\u237C",
-  "&aogon;": "\u0105",
-  "&aopf;": "\u{1D552}",
-  "&ap;": "\u2248",
-  "&apE;": "\u2A70",
-  "&apacir;": "\u2A6F",
-  "&ape;": "\u224A",
-  "&apid;": "\u224B",
-  "&apos;": "'",
-  "&approx;": "\u2248",
-  "&approxeq;": "\u224A",
-  "&aring": "\xE5",
-  "&aring;": "\xE5",
-  "&ascr;": "\u{1D4B6}",
-  "&ast;": "*",
-  "&asymp;": "\u2248",
-  "&asympeq;": "\u224D",
-  "&atilde": "\xE3",
-  "&atilde;": "\xE3",
-  "&auml": "\xE4",
-  "&auml;": "\xE4",
-  "&awconint;": "\u2233",
-  "&awint;": "\u2A11",
-  "&bNot;": "\u2AED",
-  "&backcong;": "\u224C",
-  "&backepsilon;": "\u03F6",
-  "&backprime;": "\u2035",
-  "&backsim;": "\u223D",
-  "&backsimeq;": "\u22CD",
-  "&barvee;": "\u22BD",
-  "&barwed;": "\u2305",
-  "&barwedge;": "\u2305",
-  "&bbrk;": "\u23B5",
-  "&bbrktbrk;": "\u23B6",
-  "&bcong;": "\u224C",
-  "&bcy;": "\u0431",
-  "&bdquo;": "\u201E",
-  "&becaus;": "\u2235",
-  "&because;": "\u2235",
-  "&bemptyv;": "\u29B0",
-  "&bepsi;": "\u03F6",
-  "&bernou;": "\u212C",
-  "&beta;": "\u03B2",
-  "&beth;": "\u2136",
-  "&between;": "\u226C",
-  "&bfr;": "\u{1D51F}",
-  "&bigcap;": "\u22C2",
-  "&bigcirc;": "\u25EF",
-  "&bigcup;": "\u22C3",
-  "&bigodot;": "\u2A00",
-  "&bigoplus;": "\u2A01",
-  "&bigotimes;": "\u2A02",
-  "&bigsqcup;": "\u2A06",
-  "&bigstar;": "\u2605",
-  "&bigtriangledown;": "\u25BD",
-  "&bigtriangleup;": "\u25B3",
-  "&biguplus;": "\u2A04",
-  "&bigvee;": "\u22C1",
-  "&bigwedge;": "\u22C0",
-  "&bkarow;": "\u290D",
-  "&blacklozenge;": "\u29EB",
-  "&blacksquare;": "\u25AA",
-  "&blacktriangle;": "\u25B4",
-  "&blacktriangledown;": "\u25BE",
-  "&blacktriangleleft;": "\u25C2",
-  "&blacktriangleright;": "\u25B8",
-  "&blank;": "\u2423",
-  "&blk12;": "\u2592",
-  "&blk14;": "\u2591",
-  "&blk34;": "\u2593",
-  "&block;": "\u2588",
-  "&bne;": "=\u20E5",
-  "&bnequiv;": "\u2261\u20E5",
-  "&bnot;": "\u2310",
-  "&bopf;": "\u{1D553}",
-  "&bot;": "\u22A5",
-  "&bottom;": "\u22A5",
-  "&bowtie;": "\u22C8",
-  "&boxDL;": "\u2557",
-  "&boxDR;": "\u2554",
-  "&boxDl;": "\u2556",
-  "&boxDr;": "\u2553",
-  "&boxH;": "\u2550",
-  "&boxHD;": "\u2566",
-  "&boxHU;": "\u2569",
-  "&boxHd;": "\u2564",
-  "&boxHu;": "\u2567",
-  "&boxUL;": "\u255D",
-  "&boxUR;": "\u255A",
-  "&boxUl;": "\u255C",
-  "&boxUr;": "\u2559",
-  "&boxV;": "\u2551",
-  "&boxVH;": "\u256C",
-  "&boxVL;": "\u2563",
-  "&boxVR;": "\u2560",
-  "&boxVh;": "\u256B",
-  "&boxVl;": "\u2562",
-  "&boxVr;": "\u255F",
-  "&boxbox;": "\u29C9",
-  "&boxdL;": "\u2555",
-  "&boxdR;": "\u2552",
-  "&boxdl;": "\u2510",
-  "&boxdr;": "\u250C",
-  "&boxh;": "\u2500",
-  "&boxhD;": "\u2565",
-  "&boxhU;": "\u2568",
-  "&boxhd;": "\u252C",
-  "&boxhu;": "\u2534",
-  "&boxminus;": "\u229F",
-  "&boxplus;": "\u229E",
-  "&boxtimes;": "\u22A0",
-  "&boxuL;": "\u255B",
-  "&boxuR;": "\u2558",
-  "&boxul;": "\u2518",
-  "&boxur;": "\u2514",
-  "&boxv;": "\u2502",
-  "&boxvH;": "\u256A",
-  "&boxvL;": "\u2561",
-  "&boxvR;": "\u255E",
-  "&boxvh;": "\u253C",
-  "&boxvl;": "\u2524",
-  "&boxvr;": "\u251C",
-  "&bprime;": "\u2035",
-  "&breve;": "\u02D8",
-  "&brvbar": "\xA6",
-  "&brvbar;": "\xA6",
-  "&bscr;": "\u{1D4B7}",
-  "&bsemi;": "\u204F",
-  "&bsim;": "\u223D",
-  "&bsime;": "\u22CD",
-  "&bsol;": "\\",
-  "&bsolb;": "\u29C5",
-  "&bsolhsub;": "\u27C8",
-  "&bull;": "\u2022",
-  "&bullet;": "\u2022",
-  "&bump;": "\u224E",
-  "&bumpE;": "\u2AAE",
-  "&bumpe;": "\u224F",
-  "&bumpeq;": "\u224F",
-  "&cacute;": "\u0107",
-  "&cap;": "\u2229",
-  "&capand;": "\u2A44",
-  "&capbrcup;": "\u2A49",
-  "&capcap;": "\u2A4B",
-  "&capcup;": "\u2A47",
-  "&capdot;": "\u2A40",
-  "&caps;": "\u2229\uFE00",
-  "&caret;": "\u2041",
-  "&caron;": "\u02C7",
-  "&ccaps;": "\u2A4D",
-  "&ccaron;": "\u010D",
-  "&ccedil": "\xE7",
-  "&ccedil;": "\xE7",
-  "&ccirc;": "\u0109",
-  "&ccups;": "\u2A4C",
-  "&ccupssm;": "\u2A50",
-  "&cdot;": "\u010B",
-  "&cedil": "\xB8",
-  "&cedil;": "\xB8",
-  "&cemptyv;": "\u29B2",
-  "&cent": "\xA2",
-  "&cent;": "\xA2",
-  "&centerdot;": "\xB7",
-  "&cfr;": "\u{1D520}",
-  "&chcy;": "\u0447",
-  "&check;": "\u2713",
-  "&checkmark;": "\u2713",
-  "&chi;": "\u03C7",
-  "&cir;": "\u25CB",
-  "&cirE;": "\u29C3",
-  "&circ;": "\u02C6",
-  "&circeq;": "\u2257",
-  "&circlearrowleft;": "\u21BA",
-  "&circlearrowright;": "\u21BB",
-  "&circledR;": "\xAE",
-  "&circledS;": "\u24C8",
-  "&circledast;": "\u229B",
-  "&circledcirc;": "\u229A",
-  "&circleddash;": "\u229D",
-  "&cire;": "\u2257",
-  "&cirfnint;": "\u2A10",
-  "&cirmid;": "\u2AEF",
-  "&cirscir;": "\u29C2",
-  "&clubs;": "\u2663",
-  "&clubsuit;": "\u2663",
-  "&colon;": ":",
-  "&colone;": "\u2254",
-  "&coloneq;": "\u2254",
-  "&comma;": ",",
-  "&commat;": "@",
-  "&comp;": "\u2201",
-  "&compfn;": "\u2218",
-  "&complement;": "\u2201",
-  "&complexes;": "\u2102",
-  "&cong;": "\u2245",
-  "&congdot;": "\u2A6D",
-  "&conint;": "\u222E",
-  "&copf;": "\u{1D554}",
-  "&coprod;": "\u2210",
-  "&copy": "\xA9",
-  "&copy;": "\xA9",
-  "&copysr;": "\u2117",
-  "&crarr;": "\u21B5",
-  "&cross;": "\u2717",
-  "&cscr;": "\u{1D4B8}",
-  "&csub;": "\u2ACF",
-  "&csube;": "\u2AD1",
-  "&csup;": "\u2AD0",
-  "&csupe;": "\u2AD2",
-  "&ctdot;": "\u22EF",
-  "&cudarrl;": "\u2938",
-  "&cudarrr;": "\u2935",
-  "&cuepr;": "\u22DE",
-  "&cuesc;": "\u22DF",
-  "&cularr;": "\u21B6",
-  "&cularrp;": "\u293D",
-  "&cup;": "\u222A",
-  "&cupbrcap;": "\u2A48",
-  "&cupcap;": "\u2A46",
-  "&cupcup;": "\u2A4A",
-  "&cupdot;": "\u228D",
-  "&cupor;": "\u2A45",
-  "&cups;": "\u222A\uFE00",
-  "&curarr;": "\u21B7",
-  "&curarrm;": "\u293C",
-  "&curlyeqprec;": "\u22DE",
-  "&curlyeqsucc;": "\u22DF",
-  "&curlyvee;": "\u22CE",
-  "&curlywedge;": "\u22CF",
-  "&curren": "\xA4",
-  "&curren;": "\xA4",
-  "&curvearrowleft;": "\u21B6",
-  "&curvearrowright;": "\u21B7",
-  "&cuvee;": "\u22CE",
-  "&cuwed;": "\u22CF",
-  "&cwconint;": "\u2232",
-  "&cwint;": "\u2231",
-  "&cylcty;": "\u232D",
-  "&dArr;": "\u21D3",
-  "&dHar;": "\u2965",
-  "&dagger;": "\u2020",
-  "&daleth;": "\u2138",
-  "&darr;": "\u2193",
-  "&dash;": "\u2010",
-  "&dashv;": "\u22A3",
-  "&dbkarow;": "\u290F",
-  "&dblac;": "\u02DD",
-  "&dcaron;": "\u010F",
-  "&dcy;": "\u0434",
-  "&dd;": "\u2146",
-  "&ddagger;": "\u2021",
-  "&ddarr;": "\u21CA",
-  "&ddotseq;": "\u2A77",
-  "&deg": "\xB0",
-  "&deg;": "\xB0",
-  "&delta;": "\u03B4",
-  "&demptyv;": "\u29B1",
-  "&dfisht;": "\u297F",
-  "&dfr;": "\u{1D521}",
-  "&dharl;": "\u21C3",
-  "&dharr;": "\u21C2",
-  "&diam;": "\u22C4",
-  "&diamond;": "\u22C4",
-  "&diamondsuit;": "\u2666",
-  "&diams;": "\u2666",
-  "&die;": "\xA8",
-  "&digamma;": "\u03DD",
-  "&disin;": "\u22F2",
-  "&div;": "\xF7",
-  "&divide": "\xF7",
-  "&divide;": "\xF7",
-  "&divideontimes;": "\u22C7",
-  "&divonx;": "\u22C7",
-  "&djcy;": "\u0452",
-  "&dlcorn;": "\u231E",
-  "&dlcrop;": "\u230D",
-  "&dollar;": "$",
-  "&dopf;": "\u{1D555}",
-  "&dot;": "\u02D9",
-  "&doteq;": "\u2250",
-  "&doteqdot;": "\u2251",
-  "&dotminus;": "\u2238",
-  "&dotplus;": "\u2214",
-  "&dotsquare;": "\u22A1",
-  "&doublebarwedge;": "\u2306",
-  "&downarrow;": "\u2193",
-  "&downdownarrows;": "\u21CA",
-  "&downharpoonleft;": "\u21C3",
-  "&downharpoonright;": "\u21C2",
-  "&drbkarow;": "\u2910",
-  "&drcorn;": "\u231F",
-  "&drcrop;": "\u230C",
-  "&dscr;": "\u{1D4B9}",
-  "&dscy;": "\u0455",
-  "&dsol;": "\u29F6",
-  "&dstrok;": "\u0111",
-  "&dtdot;": "\u22F1",
-  "&dtri;": "\u25BF",
-  "&dtrif;": "\u25BE",
-  "&duarr;": "\u21F5",
-  "&duhar;": "\u296F",
-  "&dwangle;": "\u29A6",
-  "&dzcy;": "\u045F",
-  "&dzigrarr;": "\u27FF",
-  "&eDDot;": "\u2A77",
-  "&eDot;": "\u2251",
-  "&eacute": "\xE9",
-  "&eacute;": "\xE9",
-  "&easter;": "\u2A6E",
-  "&ecaron;": "\u011B",
-  "&ecir;": "\u2256",
-  "&ecirc": "\xEA",
-  "&ecirc;": "\xEA",
-  "&ecolon;": "\u2255",
-  "&ecy;": "\u044D",
-  "&edot;": "\u0117",
-  "&ee;": "\u2147",
-  "&efDot;": "\u2252",
-  "&efr;": "\u{1D522}",
-  "&eg;": "\u2A9A",
-  "&egrave": "\xE8",
-  "&egrave;": "\xE8",
-  "&egs;": "\u2A96",
-  "&egsdot;": "\u2A98",
-  "&el;": "\u2A99",
-  "&elinters;": "\u23E7",
-  "&ell;": "\u2113",
-  "&els;": "\u2A95",
-  "&elsdot;": "\u2A97",
-  "&emacr;": "\u0113",
-  "&empty;": "\u2205",
-  "&emptyset;": "\u2205",
-  "&emptyv;": "\u2205",
-  "&emsp13;": "\u2004",
-  "&emsp14;": "\u2005",
-  "&emsp;": "\u2003",
-  "&eng;": "\u014B",
-  "&ensp;": "\u2002",
-  "&eogon;": "\u0119",
-  "&eopf;": "\u{1D556}",
-  "&epar;": "\u22D5",
-  "&eparsl;": "\u29E3",
-  "&eplus;": "\u2A71",
-  "&epsi;": "\u03B5",
-  "&epsilon;": "\u03B5",
-  "&epsiv;": "\u03F5",
-  "&eqcirc;": "\u2256",
-  "&eqcolon;": "\u2255",
-  "&eqsim;": "\u2242",
-  "&eqslantgtr;": "\u2A96",
-  "&eqslantless;": "\u2A95",
-  "&equals;": "=",
-  "&equest;": "\u225F",
-  "&equiv;": "\u2261",
-  "&equivDD;": "\u2A78",
-  "&eqvparsl;": "\u29E5",
-  "&erDot;": "\u2253",
-  "&erarr;": "\u2971",
-  "&escr;": "\u212F",
-  "&esdot;": "\u2250",
-  "&esim;": "\u2242",
-  "&eta;": "\u03B7",
-  "&eth": "\xF0",
-  "&eth;": "\xF0",
-  "&euml": "\xEB",
-  "&euml;": "\xEB",
-  "&euro;": "\u20AC",
-  "&excl;": "!",
-  "&exist;": "\u2203",
-  "&expectation;": "\u2130",
-  "&exponentiale;": "\u2147",
-  "&fallingdotseq;": "\u2252",
-  "&fcy;": "\u0444",
-  "&female;": "\u2640",
-  "&ffilig;": "\uFB03",
-  "&fflig;": "\uFB00",
-  "&ffllig;": "\uFB04",
-  "&ffr;": "\u{1D523}",
-  "&filig;": "\uFB01",
-  "&fjlig;": "fj",
-  "&flat;": "\u266D",
-  "&fllig;": "\uFB02",
-  "&fltns;": "\u25B1",
-  "&fnof;": "\u0192",
-  "&fopf;": "\u{1D557}",
-  "&forall;": "\u2200",
-  "&fork;": "\u22D4",
-  "&forkv;": "\u2AD9",
-  "&fpartint;": "\u2A0D",
-  "&frac12": "\xBD",
-  "&frac12;": "\xBD",
-  "&frac13;": "\u2153",
-  "&frac14": "\xBC",
-  "&frac14;": "\xBC",
-  "&frac15;": "\u2155",
-  "&frac16;": "\u2159",
-  "&frac18;": "\u215B",
-  "&frac23;": "\u2154",
-  "&frac25;": "\u2156",
-  "&frac34": "\xBE",
-  "&frac34;": "\xBE",
-  "&frac35;": "\u2157",
-  "&frac38;": "\u215C",
-  "&frac45;": "\u2158",
-  "&frac56;": "\u215A",
-  "&frac58;": "\u215D",
-  "&frac78;": "\u215E",
-  "&frasl;": "\u2044",
-  "&frown;": "\u2322",
-  "&fscr;": "\u{1D4BB}",
-  "&gE;": "\u2267",
-  "&gEl;": "\u2A8C",
-  "&gacute;": "\u01F5",
-  "&gamma;": "\u03B3",
-  "&gammad;": "\u03DD",
-  "&gap;": "\u2A86",
-  "&gbreve;": "\u011F",
-  "&gcirc;": "\u011D",
-  "&gcy;": "\u0433",
-  "&gdot;": "\u0121",
-  "&ge;": "\u2265",
-  "&gel;": "\u22DB",
-  "&geq;": "\u2265",
-  "&geqq;": "\u2267",
-  "&geqslant;": "\u2A7E",
-  "&ges;": "\u2A7E",
-  "&gescc;": "\u2AA9",
-  "&gesdot;": "\u2A80",
-  "&gesdoto;": "\u2A82",
-  "&gesdotol;": "\u2A84",
-  "&gesl;": "\u22DB\uFE00",
-  "&gesles;": "\u2A94",
-  "&gfr;": "\u{1D524}",
-  "&gg;": "\u226B",
-  "&ggg;": "\u22D9",
-  "&gimel;": "\u2137",
-  "&gjcy;": "\u0453",
-  "&gl;": "\u2277",
-  "&glE;": "\u2A92",
-  "&gla;": "\u2AA5",
-  "&glj;": "\u2AA4",
-  "&gnE;": "\u2269",
-  "&gnap;": "\u2A8A",
-  "&gnapprox;": "\u2A8A",
-  "&gne;": "\u2A88",
-  "&gneq;": "\u2A88",
-  "&gneqq;": "\u2269",
-  "&gnsim;": "\u22E7",
-  "&gopf;": "\u{1D558}",
-  "&grave;": "`",
-  "&gscr;": "\u210A",
-  "&gsim;": "\u2273",
-  "&gsime;": "\u2A8E",
-  "&gsiml;": "\u2A90",
-  "&gt": ">",
-  "&gt;": ">",
-  "&gtcc;": "\u2AA7",
-  "&gtcir;": "\u2A7A",
-  "&gtdot;": "\u22D7",
-  "&gtlPar;": "\u2995",
-  "&gtquest;": "\u2A7C",
-  "&gtrapprox;": "\u2A86",
-  "&gtrarr;": "\u2978",
-  "&gtrdot;": "\u22D7",
-  "&gtreqless;": "\u22DB",
-  "&gtreqqless;": "\u2A8C",
-  "&gtrless;": "\u2277",
-  "&gtrsim;": "\u2273",
-  "&gvertneqq;": "\u2269\uFE00",
-  "&gvnE;": "\u2269\uFE00",
-  "&hArr;": "\u21D4",
-  "&hairsp;": "\u200A",
-  "&half;": "\xBD",
-  "&hamilt;": "\u210B",
-  "&hardcy;": "\u044A",
-  "&harr;": "\u2194",
-  "&harrcir;": "\u2948",
-  "&harrw;": "\u21AD",
-  "&hbar;": "\u210F",
-  "&hcirc;": "\u0125",
-  "&hearts;": "\u2665",
-  "&heartsuit;": "\u2665",
-  "&hellip;": "\u2026",
-  "&hercon;": "\u22B9",
-  "&hfr;": "\u{1D525}",
-  "&hksearow;": "\u2925",
-  "&hkswarow;": "\u2926",
-  "&hoarr;": "\u21FF",
-  "&homtht;": "\u223B",
-  "&hookleftarrow;": "\u21A9",
-  "&hookrightarrow;": "\u21AA",
-  "&hopf;": "\u{1D559}",
-  "&horbar;": "\u2015",
-  "&hscr;": "\u{1D4BD}",
-  "&hslash;": "\u210F",
-  "&hstrok;": "\u0127",
-  "&hybull;": "\u2043",
-  "&hyphen;": "\u2010",
-  "&iacute": "\xED",
-  "&iacute;": "\xED",
-  "&ic;": "\u2063",
-  "&icirc": "\xEE",
-  "&icirc;": "\xEE",
-  "&icy;": "\u0438",
-  "&iecy;": "\u0435",
-  "&iexcl": "\xA1",
-  "&iexcl;": "\xA1",
-  "&iff;": "\u21D4",
-  "&ifr;": "\u{1D526}",
-  "&igrave": "\xEC",
-  "&igrave;": "\xEC",
-  "&ii;": "\u2148",
-  "&iiiint;": "\u2A0C",
-  "&iiint;": "\u222D",
-  "&iinfin;": "\u29DC",
-  "&iiota;": "\u2129",
-  "&ijlig;": "\u0133",
-  "&imacr;": "\u012B",
-  "&image;": "\u2111",
-  "&imagline;": "\u2110",
-  "&imagpart;": "\u2111",
-  "&imath;": "\u0131",
-  "&imof;": "\u22B7",
-  "&imped;": "\u01B5",
-  "&in;": "\u2208",
-  "&incare;": "\u2105",
-  "&infin;": "\u221E",
-  "&infintie;": "\u29DD",
-  "&inodot;": "\u0131",
-  "&int;": "\u222B",
-  "&intcal;": "\u22BA",
-  "&integers;": "\u2124",
-  "&intercal;": "\u22BA",
-  "&intlarhk;": "\u2A17",
-  "&intprod;": "\u2A3C",
-  "&iocy;": "\u0451",
-  "&iogon;": "\u012F",
-  "&iopf;": "\u{1D55A}",
-  "&iota;": "\u03B9",
-  "&iprod;": "\u2A3C",
-  "&iquest": "\xBF",
-  "&iquest;": "\xBF",
-  "&iscr;": "\u{1D4BE}",
-  "&isin;": "\u2208",
-  "&isinE;": "\u22F9",
-  "&isindot;": "\u22F5",
-  "&isins;": "\u22F4",
-  "&isinsv;": "\u22F3",
-  "&isinv;": "\u2208",
-  "&it;": "\u2062",
-  "&itilde;": "\u0129",
-  "&iukcy;": "\u0456",
-  "&iuml": "\xEF",
-  "&iuml;": "\xEF",
-  "&jcirc;": "\u0135",
-  "&jcy;": "\u0439",
-  "&jfr;": "\u{1D527}",
-  "&jmath;": "\u0237",
-  "&jopf;": "\u{1D55B}",
-  "&jscr;": "\u{1D4BF}",
-  "&jsercy;": "\u0458",
-  "&jukcy;": "\u0454",
-  "&kappa;": "\u03BA",
-  "&kappav;": "\u03F0",
-  "&kcedil;": "\u0137",
-  "&kcy;": "\u043A",
-  "&kfr;": "\u{1D528}",
-  "&kgreen;": "\u0138",
-  "&khcy;": "\u0445",
-  "&kjcy;": "\u045C",
-  "&kopf;": "\u{1D55C}",
-  "&kscr;": "\u{1D4C0}",
-  "&lAarr;": "\u21DA",
-  "&lArr;": "\u21D0",
-  "&lAtail;": "\u291B",
-  "&lBarr;": "\u290E",
-  "&lE;": "\u2266",
-  "&lEg;": "\u2A8B",
-  "&lHar;": "\u2962",
-  "&lacute;": "\u013A",
-  "&laemptyv;": "\u29B4",
-  "&lagran;": "\u2112",
-  "&lambda;": "\u03BB",
-  "&lang;": "\u27E8",
-  "&langd;": "\u2991",
-  "&langle;": "\u27E8",
-  "&lap;": "\u2A85",
-  "&laquo": "\xAB",
-  "&laquo;": "\xAB",
-  "&larr;": "\u2190",
-  "&larrb;": "\u21E4",
-  "&larrbfs;": "\u291F",
-  "&larrfs;": "\u291D",
-  "&larrhk;": "\u21A9",
-  "&larrlp;": "\u21AB",
-  "&larrpl;": "\u2939",
-  "&larrsim;": "\u2973",
-  "&larrtl;": "\u21A2",
-  "&lat;": "\u2AAB",
-  "&latail;": "\u2919",
-  "&late;": "\u2AAD",
-  "&lates;": "\u2AAD\uFE00",
-  "&lbarr;": "\u290C",
-  "&lbbrk;": "\u2772",
-  "&lbrace;": "{",
-  "&lbrack;": "[",
-  "&lbrke;": "\u298B",
-  "&lbrksld;": "\u298F",
-  "&lbrkslu;": "\u298D",
-  "&lcaron;": "\u013E",
-  "&lcedil;": "\u013C",
-  "&lceil;": "\u2308",
-  "&lcub;": "{",
-  "&lcy;": "\u043B",
-  "&ldca;": "\u2936",
-  "&ldquo;": "\u201C",
-  "&ldquor;": "\u201E",
-  "&ldrdhar;": "\u2967",
-  "&ldrushar;": "\u294B",
-  "&ldsh;": "\u21B2",
-  "&le;": "\u2264",
-  "&leftarrow;": "\u2190",
-  "&leftarrowtail;": "\u21A2",
-  "&leftharpoondown;": "\u21BD",
-  "&leftharpoonup;": "\u21BC",
-  "&leftleftarrows;": "\u21C7",
-  "&leftrightarrow;": "\u2194",
-  "&leftrightarrows;": "\u21C6",
-  "&leftrightharpoons;": "\u21CB",
-  "&leftrightsquigarrow;": "\u21AD",
-  "&leftthreetimes;": "\u22CB",
-  "&leg;": "\u22DA",
-  "&leq;": "\u2264",
-  "&leqq;": "\u2266",
-  "&leqslant;": "\u2A7D",
-  "&les;": "\u2A7D",
-  "&lescc;": "\u2AA8",
-  "&lesdot;": "\u2A7F",
-  "&lesdoto;": "\u2A81",
-  "&lesdotor;": "\u2A83",
-  "&lesg;": "\u22DA\uFE00",
-  "&lesges;": "\u2A93",
-  "&lessapprox;": "\u2A85",
-  "&lessdot;": "\u22D6",
-  "&lesseqgtr;": "\u22DA",
-  "&lesseqqgtr;": "\u2A8B",
-  "&lessgtr;": "\u2276",
-  "&lesssim;": "\u2272",
-  "&lfisht;": "\u297C",
-  "&lfloor;": "\u230A",
-  "&lfr;": "\u{1D529}",
-  "&lg;": "\u2276",
-  "&lgE;": "\u2A91",
-  "&lhard;": "\u21BD",
-  "&lharu;": "\u21BC",
-  "&lharul;": "\u296A",
-  "&lhblk;": "\u2584",
-  "&ljcy;": "\u0459",
-  "&ll;": "\u226A",
-  "&llarr;": "\u21C7",
-  "&llcorner;": "\u231E",
-  "&llhard;": "\u296B",
-  "&lltri;": "\u25FA",
-  "&lmidot;": "\u0140",
-  "&lmoust;": "\u23B0",
-  "&lmoustache;": "\u23B0",
-  "&lnE;": "\u2268",
-  "&lnap;": "\u2A89",
-  "&lnapprox;": "\u2A89",
-  "&lne;": "\u2A87",
-  "&lneq;": "\u2A87",
-  "&lneqq;": "\u2268",
-  "&lnsim;": "\u22E6",
-  "&loang;": "\u27EC",
-  "&loarr;": "\u21FD",
-  "&lobrk;": "\u27E6",
-  "&longleftarrow;": "\u27F5",
-  "&longleftrightarrow;": "\u27F7",
-  "&longmapsto;": "\u27FC",
-  "&longrightarrow;": "\u27F6",
-  "&looparrowleft;": "\u21AB",
-  "&looparrowright;": "\u21AC",
-  "&lopar;": "\u2985",
-  "&lopf;": "\u{1D55D}",
-  "&loplus;": "\u2A2D",
-  "&lotimes;": "\u2A34",
-  "&lowast;": "\u2217",
-  "&lowbar;": "_",
-  "&loz;": "\u25CA",
-  "&lozenge;": "\u25CA",
-  "&lozf;": "\u29EB",
-  "&lpar;": "(",
-  "&lparlt;": "\u2993",
-  "&lrarr;": "\u21C6",
-  "&lrcorner;": "\u231F",
-  "&lrhar;": "\u21CB",
-  "&lrhard;": "\u296D",
-  "&lrm;": "\u200E",
-  "&lrtri;": "\u22BF",
-  "&lsaquo;": "\u2039",
-  "&lscr;": "\u{1D4C1}",
-  "&lsh;": "\u21B0",
-  "&lsim;": "\u2272",
-  "&lsime;": "\u2A8D",
-  "&lsimg;": "\u2A8F",
-  "&lsqb;": "[",
-  "&lsquo;": "\u2018",
-  "&lsquor;": "\u201A",
-  "&lstrok;": "\u0142",
-  "&lt": "<",
-  "&lt;": "<",
-  "&ltcc;": "\u2AA6",
-  "&ltcir;": "\u2A79",
-  "&ltdot;": "\u22D6",
-  "&lthree;": "\u22CB",
-  "&ltimes;": "\u22C9",
-  "&ltlarr;": "\u2976",
-  "&ltquest;": "\u2A7B",
-  "&ltrPar;": "\u2996",
-  "&ltri;": "\u25C3",
-  "&ltrie;": "\u22B4",
-  "&ltrif;": "\u25C2",
-  "&lurdshar;": "\u294A",
-  "&luruhar;": "\u2966",
-  "&lvertneqq;": "\u2268\uFE00",
-  "&lvnE;": "\u2268\uFE00",
-  "&mDDot;": "\u223A",
-  "&macr": "\xAF",
-  "&macr;": "\xAF",
-  "&male;": "\u2642",
-  "&malt;": "\u2720",
-  "&maltese;": "\u2720",
-  "&map;": "\u21A6",
-  "&mapsto;": "\u21A6",
-  "&mapstodown;": "\u21A7",
-  "&mapstoleft;": "\u21A4",
-  "&mapstoup;": "\u21A5",
-  "&marker;": "\u25AE",
-  "&mcomma;": "\u2A29",
-  "&mcy;": "\u043C",
-  "&mdash;": "\u2014",
-  "&measuredangle;": "\u2221",
-  "&mfr;": "\u{1D52A}",
-  "&mho;": "\u2127",
-  "&micro": "\xB5",
-  "&micro;": "\xB5",
-  "&mid;": "\u2223",
-  "&midast;": "*",
-  "&midcir;": "\u2AF0",
-  "&middot": "\xB7",
-  "&middot;": "\xB7",
-  "&minus;": "\u2212",
-  "&minusb;": "\u229F",
-  "&minusd;": "\u2238",
-  "&minusdu;": "\u2A2A",
-  "&mlcp;": "\u2ADB",
-  "&mldr;": "\u2026",
-  "&mnplus;": "\u2213",
-  "&models;": "\u22A7",
-  "&mopf;": "\u{1D55E}",
-  "&mp;": "\u2213",
-  "&mscr;": "\u{1D4C2}",
-  "&mstpos;": "\u223E",
-  "&mu;": "\u03BC",
-  "&multimap;": "\u22B8",
-  "&mumap;": "\u22B8",
-  "&nGg;": "\u22D9\u0338",
-  "&nGt;": "\u226B\u20D2",
-  "&nGtv;": "\u226B\u0338",
-  "&nLeftarrow;": "\u21CD",
-  "&nLeftrightarrow;": "\u21CE",
-  "&nLl;": "\u22D8\u0338",
-  "&nLt;": "\u226A\u20D2",
-  "&nLtv;": "\u226A\u0338",
-  "&nRightarrow;": "\u21CF",
-  "&nVDash;": "\u22AF",
-  "&nVdash;": "\u22AE",
-  "&nabla;": "\u2207",
-  "&nacute;": "\u0144",
-  "&nang;": "\u2220\u20D2",
-  "&nap;": "\u2249",
-  "&napE;": "\u2A70\u0338",
-  "&napid;": "\u224B\u0338",
-  "&napos;": "\u0149",
-  "&napprox;": "\u2249",
-  "&natur;": "\u266E",
-  "&natural;": "\u266E",
-  "&naturals;": "\u2115",
-  "&nbsp": "\xA0",
-  "&nbsp;": "\xA0",
-  "&nbump;": "\u224E\u0338",
-  "&nbumpe;": "\u224F\u0338",
-  "&ncap;": "\u2A43",
-  "&ncaron;": "\u0148",
-  "&ncedil;": "\u0146",
-  "&ncong;": "\u2247",
-  "&ncongdot;": "\u2A6D\u0338",
-  "&ncup;": "\u2A42",
-  "&ncy;": "\u043D",
-  "&ndash;": "\u2013",
-  "&ne;": "\u2260",
-  "&neArr;": "\u21D7",
-  "&nearhk;": "\u2924",
-  "&nearr;": "\u2197",
-  "&nearrow;": "\u2197",
-  "&nedot;": "\u2250\u0338",
-  "&nequiv;": "\u2262",
-  "&nesear;": "\u2928",
-  "&nesim;": "\u2242\u0338",
-  "&nexist;": "\u2204",
-  "&nexists;": "\u2204",
-  "&nfr;": "\u{1D52B}",
-  "&ngE;": "\u2267\u0338",
-  "&nge;": "\u2271",
-  "&ngeq;": "\u2271",
-  "&ngeqq;": "\u2267\u0338",
-  "&ngeqslant;": "\u2A7E\u0338",
-  "&nges;": "\u2A7E\u0338",
-  "&ngsim;": "\u2275",
-  "&ngt;": "\u226F",
-  "&ngtr;": "\u226F",
-  "&nhArr;": "\u21CE",
-  "&nharr;": "\u21AE",
-  "&nhpar;": "\u2AF2",
-  "&ni;": "\u220B",
-  "&nis;": "\u22FC",
-  "&nisd;": "\u22FA",
-  "&niv;": "\u220B",
-  "&njcy;": "\u045A",
-  "&nlArr;": "\u21CD",
-  "&nlE;": "\u2266\u0338",
-  "&nlarr;": "\u219A",
-  "&nldr;": "\u2025",
-  "&nle;": "\u2270",
-  "&nleftarrow;": "\u219A",
-  "&nleftrightarrow;": "\u21AE",
-  "&nleq;": "\u2270",
-  "&nleqq;": "\u2266\u0338",
-  "&nleqslant;": "\u2A7D\u0338",
-  "&nles;": "\u2A7D\u0338",
-  "&nless;": "\u226E",
-  "&nlsim;": "\u2274",
-  "&nlt;": "\u226E",
-  "&nltri;": "\u22EA",
-  "&nltrie;": "\u22EC",
-  "&nmid;": "\u2224",
-  "&nopf;": "\u{1D55F}",
-  "&not": "\xAC",
-  "&not;": "\xAC",
-  "&notin;": "\u2209",
-  "&notinE;": "\u22F9\u0338",
-  "&notindot;": "\u22F5\u0338",
-  "&notinva;": "\u2209",
-  "&notinvb;": "\u22F7",
-  "&notinvc;": "\u22F6",
-  "&notni;": "\u220C",
-  "&notniva;": "\u220C",
-  "&notnivb;": "\u22FE",
-  "&notnivc;": "\u22FD",
-  "&npar;": "\u2226",
-  "&nparallel;": "\u2226",
-  "&nparsl;": "\u2AFD\u20E5",
-  "&npart;": "\u2202\u0338",
-  "&npolint;": "\u2A14",
-  "&npr;": "\u2280",
-  "&nprcue;": "\u22E0",
-  "&npre;": "\u2AAF\u0338",
-  "&nprec;": "\u2280",
-  "&npreceq;": "\u2AAF\u0338",
-  "&nrArr;": "\u21CF",
-  "&nrarr;": "\u219B",
-  "&nrarrc;": "\u2933\u0338",
-  "&nrarrw;": "\u219D\u0338",
-  "&nrightarrow;": "\u219B",
-  "&nrtri;": "\u22EB",
-  "&nrtrie;": "\u22ED",
-  "&nsc;": "\u2281",
-  "&nsccue;": "\u22E1",
-  "&nsce;": "\u2AB0\u0338",
-  "&nscr;": "\u{1D4C3}",
-  "&nshortmid;": "\u2224",
-  "&nshortparallel;": "\u2226",
-  "&nsim;": "\u2241",
-  "&nsime;": "\u2244",
-  "&nsimeq;": "\u2244",
-  "&nsmid;": "\u2224",
-  "&nspar;": "\u2226",
-  "&nsqsube;": "\u22E2",
-  "&nsqsupe;": "\u22E3",
-  "&nsub;": "\u2284",
-  "&nsubE;": "\u2AC5\u0338",
-  "&nsube;": "\u2288",
-  "&nsubset;": "\u2282\u20D2",
-  "&nsubseteq;": "\u2288",
-  "&nsubseteqq;": "\u2AC5\u0338",
-  "&nsucc;": "\u2281",
-  "&nsucceq;": "\u2AB0\u0338",
-  "&nsup;": "\u2285",
-  "&nsupE;": "\u2AC6\u0338",
-  "&nsupe;": "\u2289",
-  "&nsupset;": "\u2283\u20D2",
-  "&nsupseteq;": "\u2289",
-  "&nsupseteqq;": "\u2AC6\u0338",
-  "&ntgl;": "\u2279",
-  "&ntilde": "\xF1",
-  "&ntilde;": "\xF1",
-  "&ntlg;": "\u2278",
-  "&ntriangleleft;": "\u22EA",
-  "&ntrianglelefteq;": "\u22EC",
-  "&ntriangleright;": "\u22EB",
-  "&ntrianglerighteq;": "\u22ED",
-  "&nu;": "\u03BD",
-  "&num;": "#",
-  "&numero;": "\u2116",
-  "&numsp;": "\u2007",
-  "&nvDash;": "\u22AD",
-  "&nvHarr;": "\u2904",
-  "&nvap;": "\u224D\u20D2",
-  "&nvdash;": "\u22AC",
-  "&nvge;": "\u2265\u20D2",
-  "&nvgt;": ">\u20D2",
-  "&nvinfin;": "\u29DE",
-  "&nvlArr;": "\u2902",
-  "&nvle;": "\u2264\u20D2",
-  "&nvlt;": "<\u20D2",
-  "&nvltrie;": "\u22B4\u20D2",
-  "&nvrArr;": "\u2903",
-  "&nvrtrie;": "\u22B5\u20D2",
-  "&nvsim;": "\u223C\u20D2",
-  "&nwArr;": "\u21D6",
-  "&nwarhk;": "\u2923",
-  "&nwarr;": "\u2196",
-  "&nwarrow;": "\u2196",
-  "&nwnear;": "\u2927",
-  "&oS;": "\u24C8",
-  "&oacute": "\xF3",
-  "&oacute;": "\xF3",
-  "&oast;": "\u229B",
-  "&ocir;": "\u229A",
-  "&ocirc": "\xF4",
-  "&ocirc;": "\xF4",
-  "&ocy;": "\u043E",
-  "&odash;": "\u229D",
-  "&odblac;": "\u0151",
-  "&odiv;": "\u2A38",
-  "&odot;": "\u2299",
-  "&odsold;": "\u29BC",
-  "&oelig;": "\u0153",
-  "&ofcir;": "\u29BF",
-  "&ofr;": "\u{1D52C}",
-  "&ogon;": "\u02DB",
-  "&ograve": "\xF2",
-  "&ograve;": "\xF2",
-  "&ogt;": "\u29C1",
-  "&ohbar;": "\u29B5",
-  "&ohm;": "\u03A9",
-  "&oint;": "\u222E",
-  "&olarr;": "\u21BA",
-  "&olcir;": "\u29BE",
-  "&olcross;": "\u29BB",
-  "&oline;": "\u203E",
-  "&olt;": "\u29C0",
-  "&omacr;": "\u014D",
-  "&omega;": "\u03C9",
-  "&omicron;": "\u03BF",
-  "&omid;": "\u29B6",
-  "&ominus;": "\u2296",
-  "&oopf;": "\u{1D560}",
-  "&opar;": "\u29B7",
-  "&operp;": "\u29B9",
-  "&oplus;": "\u2295",
-  "&or;": "\u2228",
-  "&orarr;": "\u21BB",
-  "&ord;": "\u2A5D",
-  "&order;": "\u2134",
-  "&orderof;": "\u2134",
-  "&ordf": "\xAA",
-  "&ordf;": "\xAA",
-  "&ordm": "\xBA",
-  "&ordm;": "\xBA",
-  "&origof;": "\u22B6",
-  "&oror;": "\u2A56",
-  "&orslope;": "\u2A57",
-  "&orv;": "\u2A5B",
-  "&oscr;": "\u2134",
-  "&oslash": "\xF8",
-  "&oslash;": "\xF8",
-  "&osol;": "\u2298",
-  "&otilde": "\xF5",
-  "&otilde;": "\xF5",
-  "&otimes;": "\u2297",
-  "&otimesas;": "\u2A36",
-  "&ouml": "\xF6",
-  "&ouml;": "\xF6",
-  "&ovbar;": "\u233D",
-  "&par;": "\u2225",
-  "&para": "\xB6",
-  "&para;": "\xB6",
-  "&parallel;": "\u2225",
-  "&parsim;": "\u2AF3",
-  "&parsl;": "\u2AFD",
-  "&part;": "\u2202",
-  "&pcy;": "\u043F",
-  "&percnt;": "%",
-  "&period;": ".",
-  "&permil;": "\u2030",
-  "&perp;": "\u22A5",
-  "&pertenk;": "\u2031",
-  "&pfr;": "\u{1D52D}",
-  "&phi;": "\u03C6",
-  "&phiv;": "\u03D5",
-  "&phmmat;": "\u2133",
-  "&phone;": "\u260E",
-  "&pi;": "\u03C0",
-  "&pitchfork;": "\u22D4",
-  "&piv;": "\u03D6",
-  "&planck;": "\u210F",
-  "&planckh;": "\u210E",
-  "&plankv;": "\u210F",
-  "&plus;": "+",
-  "&plusacir;": "\u2A23",
-  "&plusb;": "\u229E",
-  "&pluscir;": "\u2A22",
-  "&plusdo;": "\u2214",
-  "&plusdu;": "\u2A25",
-  "&pluse;": "\u2A72",
-  "&plusmn": "\xB1",
-  "&plusmn;": "\xB1",
-  "&plussim;": "\u2A26",
-  "&plustwo;": "\u2A27",
-  "&pm;": "\xB1",
-  "&pointint;": "\u2A15",
-  "&popf;": "\u{1D561}",
-  "&pound": "\xA3",
-  "&pound;": "\xA3",
-  "&pr;": "\u227A",
-  "&prE;": "\u2AB3",
-  "&prap;": "\u2AB7",
-  "&prcue;": "\u227C",
-  "&pre;": "\u2AAF",
-  "&prec;": "\u227A",
-  "&precapprox;": "\u2AB7",
-  "&preccurlyeq;": "\u227C",
-  "&preceq;": "\u2AAF",
-  "&precnapprox;": "\u2AB9",
-  "&precneqq;": "\u2AB5",
-  "&precnsim;": "\u22E8",
-  "&precsim;": "\u227E",
-  "&prime;": "\u2032",
-  "&primes;": "\u2119",
-  "&prnE;": "\u2AB5",
-  "&prnap;": "\u2AB9",
-  "&prnsim;": "\u22E8",
-  "&prod;": "\u220F",
-  "&profalar;": "\u232E",
-  "&profline;": "\u2312",
-  "&profsurf;": "\u2313",
-  "&prop;": "\u221D",
-  "&propto;": "\u221D",
-  "&prsim;": "\u227E",
-  "&prurel;": "\u22B0",
-  "&pscr;": "\u{1D4C5}",
-  "&psi;": "\u03C8",
-  "&puncsp;": "\u2008",
-  "&qfr;": "\u{1D52E}",
-  "&qint;": "\u2A0C",
-  "&qopf;": "\u{1D562}",
-  "&qprime;": "\u2057",
-  "&qscr;": "\u{1D4C6}",
-  "&quaternions;": "\u210D",
-  "&quatint;": "\u2A16",
-  "&quest;": "?",
-  "&questeq;": "\u225F",
-  "&quot": '"',
-  "&quot;": '"',
-  "&rAarr;": "\u21DB",
-  "&rArr;": "\u21D2",
-  "&rAtail;": "\u291C",
-  "&rBarr;": "\u290F",
-  "&rHar;": "\u2964",
-  "&race;": "\u223D\u0331",
-  "&racute;": "\u0155",
-  "&radic;": "\u221A",
-  "&raemptyv;": "\u29B3",
-  "&rang;": "\u27E9",
-  "&rangd;": "\u2992",
-  "&range;": "\u29A5",
-  "&rangle;": "\u27E9",
-  "&raquo": "\xBB",
-  "&raquo;": "\xBB",
-  "&rarr;": "\u2192",
-  "&rarrap;": "\u2975",
-  "&rarrb;": "\u21E5",
-  "&rarrbfs;": "\u2920",
-  "&rarrc;": "\u2933",
-  "&rarrfs;": "\u291E",
-  "&rarrhk;": "\u21AA",
-  "&rarrlp;": "\u21AC",
-  "&rarrpl;": "\u2945",
-  "&rarrsim;": "\u2974",
-  "&rarrtl;": "\u21A3",
-  "&rarrw;": "\u219D",
-  "&ratail;": "\u291A",
-  "&ratio;": "\u2236",
-  "&rationals;": "\u211A",
-  "&rbarr;": "\u290D",
-  "&rbbrk;": "\u2773",
-  "&rbrace;": "}",
-  "&rbrack;": "]",
-  "&rbrke;": "\u298C",
-  "&rbrksld;": "\u298E",
-  "&rbrkslu;": "\u2990",
-  "&rcaron;": "\u0159",
-  "&rcedil;": "\u0157",
-  "&rceil;": "\u2309",
-  "&rcub;": "}",
-  "&rcy;": "\u0440",
-  "&rdca;": "\u2937",
-  "&rdldhar;": "\u2969",
-  "&rdquo;": "\u201D",
-  "&rdquor;": "\u201D",
-  "&rdsh;": "\u21B3",
-  "&real;": "\u211C",
-  "&realine;": "\u211B",
-  "&realpart;": "\u211C",
-  "&reals;": "\u211D",
-  "&rect;": "\u25AD",
-  "&reg": "\xAE",
-  "&reg;": "\xAE",
-  "&rfisht;": "\u297D",
-  "&rfloor;": "\u230B",
-  "&rfr;": "\u{1D52F}",
-  "&rhard;": "\u21C1",
-  "&rharu;": "\u21C0",
-  "&rharul;": "\u296C",
-  "&rho;": "\u03C1",
-  "&rhov;": "\u03F1",
-  "&rightarrow;": "\u2192",
-  "&rightarrowtail;": "\u21A3",
-  "&rightharpoondown;": "\u21C1",
-  "&rightharpoonup;": "\u21C0",
-  "&rightleftarrows;": "\u21C4",
-  "&rightleftharpoons;": "\u21CC",
-  "&rightrightarrows;": "\u21C9",
-  "&rightsquigarrow;": "\u219D",
-  "&rightthreetimes;": "\u22CC",
-  "&ring;": "\u02DA",
-  "&risingdotseq;": "\u2253",
-  "&rlarr;": "\u21C4",
-  "&rlhar;": "\u21CC",
-  "&rlm;": "\u200F",
-  "&rmoust;": "\u23B1",
-  "&rmoustache;": "\u23B1",
-  "&rnmid;": "\u2AEE",
-  "&roang;": "\u27ED",
-  "&roarr;": "\u21FE",
-  "&robrk;": "\u27E7",
-  "&ropar;": "\u2986",
-  "&ropf;": "\u{1D563}",
-  "&roplus;": "\u2A2E",
-  "&rotimes;": "\u2A35",
-  "&rpar;": ")",
-  "&rpargt;": "\u2994",
-  "&rppolint;": "\u2A12",
-  "&rrarr;": "\u21C9",
-  "&rsaquo;": "\u203A",
-  "&rscr;": "\u{1D4C7}",
-  "&rsh;": "\u21B1",
-  "&rsqb;": "]",
-  "&rsquo;": "\u2019",
-  "&rsquor;": "\u2019",
-  "&rthree;": "\u22CC",
-  "&rtimes;": "\u22CA",
-  "&rtri;": "\u25B9",
-  "&rtrie;": "\u22B5",
-  "&rtrif;": "\u25B8",
-  "&rtriltri;": "\u29CE",
-  "&ruluhar;": "\u2968",
-  "&rx;": "\u211E",
-  "&sacute;": "\u015B",
-  "&sbquo;": "\u201A",
-  "&sc;": "\u227B",
-  "&scE;": "\u2AB4",
-  "&scap;": "\u2AB8",
-  "&scaron;": "\u0161",
-  "&sccue;": "\u227D",
-  "&sce;": "\u2AB0",
-  "&scedil;": "\u015F",
-  "&scirc;": "\u015D",
-  "&scnE;": "\u2AB6",
-  "&scnap;": "\u2ABA",
-  "&scnsim;": "\u22E9",
-  "&scpolint;": "\u2A13",
-  "&scsim;": "\u227F",
-  "&scy;": "\u0441",
-  "&sdot;": "\u22C5",
-  "&sdotb;": "\u22A1",
-  "&sdote;": "\u2A66",
-  "&seArr;": "\u21D8",
-  "&searhk;": "\u2925",
-  "&searr;": "\u2198",
-  "&searrow;": "\u2198",
-  "&sect": "\xA7",
-  "&sect;": "\xA7",
-  "&semi;": ";",
-  "&seswar;": "\u2929",
-  "&setminus;": "\u2216",
-  "&setmn;": "\u2216",
-  "&sext;": "\u2736",
-  "&sfr;": "\u{1D530}",
-  "&sfrown;": "\u2322",
-  "&sharp;": "\u266F",
-  "&shchcy;": "\u0449",
-  "&shcy;": "\u0448",
-  "&shortmid;": "\u2223",
-  "&shortparallel;": "\u2225",
-  "&shy": "\xAD",
-  "&shy;": "\xAD",
-  "&sigma;": "\u03C3",
-  "&sigmaf;": "\u03C2",
-  "&sigmav;": "\u03C2",
-  "&sim;": "\u223C",
-  "&simdot;": "\u2A6A",
-  "&sime;": "\u2243",
-  "&simeq;": "\u2243",
-  "&simg;": "\u2A9E",
-  "&simgE;": "\u2AA0",
-  "&siml;": "\u2A9D",
-  "&simlE;": "\u2A9F",
-  "&simne;": "\u2246",
-  "&simplus;": "\u2A24",
-  "&simrarr;": "\u2972",
-  "&slarr;": "\u2190",
-  "&smallsetminus;": "\u2216",
-  "&smashp;": "\u2A33",
-  "&smeparsl;": "\u29E4",
-  "&smid;": "\u2223",
-  "&smile;": "\u2323",
-  "&smt;": "\u2AAA",
-  "&smte;": "\u2AAC",
-  "&smtes;": "\u2AAC\uFE00",
-  "&softcy;": "\u044C",
-  "&sol;": "/",
-  "&solb;": "\u29C4",
-  "&solbar;": "\u233F",
-  "&sopf;": "\u{1D564}",
-  "&spades;": "\u2660",
-  "&spadesuit;": "\u2660",
-  "&spar;": "\u2225",
-  "&sqcap;": "\u2293",
-  "&sqcaps;": "\u2293\uFE00",
-  "&sqcup;": "\u2294",
-  "&sqcups;": "\u2294\uFE00",
-  "&sqsub;": "\u228F",
-  "&sqsube;": "\u2291",
-  "&sqsubset;": "\u228F",
-  "&sqsubseteq;": "\u2291",
-  "&sqsup;": "\u2290",
-  "&sqsupe;": "\u2292",
-  "&sqsupset;": "\u2290",
-  "&sqsupseteq;": "\u2292",
-  "&squ;": "\u25A1",
-  "&square;": "\u25A1",
-  "&squarf;": "\u25AA",
-  "&squf;": "\u25AA",
-  "&srarr;": "\u2192",
-  "&sscr;": "\u{1D4C8}",
-  "&ssetmn;": "\u2216",
-  "&ssmile;": "\u2323",
-  "&sstarf;": "\u22C6",
-  "&star;": "\u2606",
-  "&starf;": "\u2605",
-  "&straightepsilon;": "\u03F5",
-  "&straightphi;": "\u03D5",
-  "&strns;": "\xAF",
-  "&sub;": "\u2282",
-  "&subE;": "\u2AC5",
-  "&subdot;": "\u2ABD",
-  "&sube;": "\u2286",
-  "&subedot;": "\u2AC3",
-  "&submult;": "\u2AC1",
-  "&subnE;": "\u2ACB",
-  "&subne;": "\u228A",
-  "&subplus;": "\u2ABF",
-  "&subrarr;": "\u2979",
-  "&subset;": "\u2282",
-  "&subseteq;": "\u2286",
-  "&subseteqq;": "\u2AC5",
-  "&subsetneq;": "\u228A",
-  "&subsetneqq;": "\u2ACB",
-  "&subsim;": "\u2AC7",
-  "&subsub;": "\u2AD5",
-  "&subsup;": "\u2AD3",
-  "&succ;": "\u227B",
-  "&succapprox;": "\u2AB8",
-  "&succcurlyeq;": "\u227D",
-  "&succeq;": "\u2AB0",
-  "&succnapprox;": "\u2ABA",
-  "&succneqq;": "\u2AB6",
-  "&succnsim;": "\u22E9",
-  "&succsim;": "\u227F",
-  "&sum;": "\u2211",
-  "&sung;": "\u266A",
-  "&sup1": "\xB9",
-  "&sup1;": "\xB9",
-  "&sup2": "\xB2",
-  "&sup2;": "\xB2",
-  "&sup3": "\xB3",
-  "&sup3;": "\xB3",
-  "&sup;": "\u2283",
-  "&supE;": "\u2AC6",
-  "&supdot;": "\u2ABE",
-  "&supdsub;": "\u2AD8",
-  "&supe;": "\u2287",
-  "&supedot;": "\u2AC4",
-  "&suphsol;": "\u27C9",
-  "&suphsub;": "\u2AD7",
-  "&suplarr;": "\u297B",
-  "&supmult;": "\u2AC2",
-  "&supnE;": "\u2ACC",
-  "&supne;": "\u228B",
-  "&supplus;": "\u2AC0",
-  "&supset;": "\u2283",
-  "&supseteq;": "\u2287",
-  "&supseteqq;": "\u2AC6",
-  "&supsetneq;": "\u228B",
-  "&supsetneqq;": "\u2ACC",
-  "&supsim;": "\u2AC8",
-  "&supsub;": "\u2AD4",
-  "&supsup;": "\u2AD6",
-  "&swArr;": "\u21D9",
-  "&swarhk;": "\u2926",
-  "&swarr;": "\u2199",
-  "&swarrow;": "\u2199",
-  "&swnwar;": "\u292A",
-  "&szlig": "\xDF",
-  "&szlig;": "\xDF",
-  "&target;": "\u2316",
-  "&tau;": "\u03C4",
-  "&tbrk;": "\u23B4",
-  "&tcaron;": "\u0165",
-  "&tcedil;": "\u0163",
-  "&tcy;": "\u0442",
-  "&tdot;": "\u20DB",
-  "&telrec;": "\u2315",
-  "&tfr;": "\u{1D531}",
-  "&there4;": "\u2234",
-  "&therefore;": "\u2234",
-  "&theta;": "\u03B8",
-  "&thetasym;": "\u03D1",
-  "&thetav;": "\u03D1",
-  "&thickapprox;": "\u2248",
-  "&thicksim;": "\u223C",
-  "&thinsp;": "\u2009",
-  "&thkap;": "\u2248",
-  "&thksim;": "\u223C",
-  "&thorn": "\xFE",
-  "&thorn;": "\xFE",
-  "&tilde;": "\u02DC",
-  "&times": "\xD7",
-  "&times;": "\xD7",
-  "&timesb;": "\u22A0",
-  "&timesbar;": "\u2A31",
-  "&timesd;": "\u2A30",
-  "&tint;": "\u222D",
-  "&toea;": "\u2928",
-  "&top;": "\u22A4",
-  "&topbot;": "\u2336",
-  "&topcir;": "\u2AF1",
-  "&topf;": "\u{1D565}",
-  "&topfork;": "\u2ADA",
-  "&tosa;": "\u2929",
-  "&tprime;": "\u2034",
-  "&trade;": "\u2122",
-  "&triangle;": "\u25B5",
-  "&triangledown;": "\u25BF",
-  "&triangleleft;": "\u25C3",
-  "&trianglelefteq;": "\u22B4",
-  "&triangleq;": "\u225C",
-  "&triangleright;": "\u25B9",
-  "&trianglerighteq;": "\u22B5",
-  "&tridot;": "\u25EC",
-  "&trie;": "\u225C",
-  "&triminus;": "\u2A3A",
-  "&triplus;": "\u2A39",
-  "&trisb;": "\u29CD",
-  "&tritime;": "\u2A3B",
-  "&trpezium;": "\u23E2",
-  "&tscr;": "\u{1D4C9}",
-  "&tscy;": "\u0446",
-  "&tshcy;": "\u045B",
-  "&tstrok;": "\u0167",
-  "&twixt;": "\u226C",
-  "&twoheadleftarrow;": "\u219E",
-  "&twoheadrightarrow;": "\u21A0",
-  "&uArr;": "\u21D1",
-  "&uHar;": "\u2963",
-  "&uacute": "\xFA",
-  "&uacute;": "\xFA",
-  "&uarr;": "\u2191",
-  "&ubrcy;": "\u045E",
-  "&ubreve;": "\u016D",
-  "&ucirc": "\xFB",
-  "&ucirc;": "\xFB",
-  "&ucy;": "\u0443",
-  "&udarr;": "\u21C5",
-  "&udblac;": "\u0171",
-  "&udhar;": "\u296E",
-  "&ufisht;": "\u297E",
-  "&ufr;": "\u{1D532}",
-  "&ugrave": "\xF9",
-  "&ugrave;": "\xF9",
-  "&uharl;": "\u21BF",
-  "&uharr;": "\u21BE",
-  "&uhblk;": "\u2580",
-  "&ulcorn;": "\u231C",
-  "&ulcorner;": "\u231C",
-  "&ulcrop;": "\u230F",
-  "&ultri;": "\u25F8",
-  "&umacr;": "\u016B",
-  "&uml": "\xA8",
-  "&uml;": "\xA8",
-  "&uogon;": "\u0173",
-  "&uopf;": "\u{1D566}",
-  "&uparrow;": "\u2191",
-  "&updownarrow;": "\u2195",
-  "&upharpoonleft;": "\u21BF",
-  "&upharpoonright;": "\u21BE",
-  "&uplus;": "\u228E",
-  "&upsi;": "\u03C5",
-  "&upsih;": "\u03D2",
-  "&upsilon;": "\u03C5",
-  "&upuparrows;": "\u21C8",
-  "&urcorn;": "\u231D",
-  "&urcorner;": "\u231D",
-  "&urcrop;": "\u230E",
-  "&uring;": "\u016F",
-  "&urtri;": "\u25F9",
-  "&uscr;": "\u{1D4CA}",
-  "&utdot;": "\u22F0",
-  "&utilde;": "\u0169",
-  "&utri;": "\u25B5",
-  "&utrif;": "\u25B4",
-  "&uuarr;": "\u21C8",
-  "&uuml": "\xFC",
-  "&uuml;": "\xFC",
-  "&uwangle;": "\u29A7",
-  "&vArr;": "\u21D5",
-  "&vBar;": "\u2AE8",
-  "&vBarv;": "\u2AE9",
-  "&vDash;": "\u22A8",
-  "&vangrt;": "\u299C",
-  "&varepsilon;": "\u03F5",
-  "&varkappa;": "\u03F0",
-  "&varnothing;": "\u2205",
-  "&varphi;": "\u03D5",
-  "&varpi;": "\u03D6",
-  "&varpropto;": "\u221D",
-  "&varr;": "\u2195",
-  "&varrho;": "\u03F1",
-  "&varsigma;": "\u03C2",
-  "&varsubsetneq;": "\u228A\uFE00",
-  "&varsubsetneqq;": "\u2ACB\uFE00",
-  "&varsupsetneq;": "\u228B\uFE00",
-  "&varsupsetneqq;": "\u2ACC\uFE00",
-  "&vartheta;": "\u03D1",
-  "&vartriangleleft;": "\u22B2",
-  "&vartriangleright;": "\u22B3",
-  "&vcy;": "\u0432",
-  "&vdash;": "\u22A2",
-  "&vee;": "\u2228",
-  "&veebar;": "\u22BB",
-  "&veeeq;": "\u225A",
-  "&vellip;": "\u22EE",
-  "&verbar;": "|",
-  "&vert;": "|",
-  "&vfr;": "\u{1D533}",
-  "&vltri;": "\u22B2",
-  "&vnsub;": "\u2282\u20D2",
-  "&vnsup;": "\u2283\u20D2",
-  "&vopf;": "\u{1D567}",
-  "&vprop;": "\u221D",
-  "&vrtri;": "\u22B3",
-  "&vscr;": "\u{1D4CB}",
-  "&vsubnE;": "\u2ACB\uFE00",
-  "&vsubne;": "\u228A\uFE00",
-  "&vsupnE;": "\u2ACC\uFE00",
-  "&vsupne;": "\u228B\uFE00",
-  "&vzigzag;": "\u299A",
-  "&wcirc;": "\u0175",
-  "&wedbar;": "\u2A5F",
-  "&wedge;": "\u2227",
-  "&wedgeq;": "\u2259",
-  "&weierp;": "\u2118",
-  "&wfr;": "\u{1D534}",
-  "&wopf;": "\u{1D568}",
-  "&wp;": "\u2118",
-  "&wr;": "\u2240",
-  "&wreath;": "\u2240",
-  "&wscr;": "\u{1D4CC}",
-  "&xcap;": "\u22C2",
-  "&xcirc;": "\u25EF",
-  "&xcup;": "\u22C3",
-  "&xdtri;": "\u25BD",
-  "&xfr;": "\u{1D535}",
-  "&xhArr;": "\u27FA",
-  "&xharr;": "\u27F7",
-  "&xi;": "\u03BE",
-  "&xlArr;": "\u27F8",
-  "&xlarr;": "\u27F5",
-  "&xmap;": "\u27FC",
-  "&xnis;": "\u22FB",
-  "&xodot;": "\u2A00",
-  "&xopf;": "\u{1D569}",
-  "&xoplus;": "\u2A01",
-  "&xotime;": "\u2A02",
-  "&xrArr;": "\u27F9",
-  "&xrarr;": "\u27F6",
-  "&xscr;": "\u{1D4CD}",
-  "&xsqcup;": "\u2A06",
-  "&xuplus;": "\u2A04",
-  "&xutri;": "\u25B3",
-  "&xvee;": "\u22C1",
-  "&xwedge;": "\u22C0",
-  "&yacute": "\xFD",
-  "&yacute;": "\xFD",
-  "&yacy;": "\u044F",
-  "&ycirc;": "\u0177",
-  "&ycy;": "\u044B",
-  "&yen": "\xA5",
-  "&yen;": "\xA5",
-  "&yfr;": "\u{1D536}",
-  "&yicy;": "\u0457",
-  "&yopf;": "\u{1D56A}",
-  "&yscr;": "\u{1D4CE}",
-  "&yucy;": "\u044E",
-  "&yuml": "\xFF",
-  "&yuml;": "\xFF",
-  "&zacute;": "\u017A",
-  "&zcaron;": "\u017E",
-  "&zcy;": "\u0437",
-  "&zdot;": "\u017C",
-  "&zeetrf;": "\u2128",
-  "&zeta;": "\u03B6",
-  "&zfr;": "\u{1D537}",
-  "&zhcy;": "\u0436",
-  "&zigrarr;": "\u21DD",
-  "&zopf;": "\u{1D56B}",
-  "&zscr;": "\u{1D4CF}",
-  "&zwj;": "\u200D",
-  "&zwnj;": "\u200C"
-};
-var html_entities_default = htmlEntities;
-
-// node_modules/postal-mime/src/text-format.js
-function decodeHTMLEntities(str2) {
-  return str2.replace(/&(#\d+|#x[a-f0-9]+|[a-z]+\d*);?/gi, (match, entity) => {
-    if (typeof html_entities_default[match] === "string") {
-      return html_entities_default[match];
-    }
-    if (entity.charAt(0) !== "#" || match.charAt(match.length - 1) !== ";") {
-      return match;
-    }
-    let codePoint;
-    if (entity.charAt(1) === "x") {
-      codePoint = parseInt(entity.substr(2), 16);
-    } else {
-      codePoint = parseInt(entity.substr(1), 10);
-    }
-    let output = "";
-    if (codePoint >= 55296 && codePoint <= 57343 || codePoint > 1114111) {
-      return "\uFFFD";
-    }
-    if (codePoint > 65535) {
-      codePoint -= 65536;
-      output += String.fromCharCode(codePoint >>> 10 & 1023 | 55296);
-      codePoint = 56320 | codePoint & 1023;
-    }
-    output += String.fromCharCode(codePoint);
-    return output;
-  });
-}
-function escapeHtml(str2) {
-  return str2.trim().replace(/[<>"'?&]/g, (c) => {
-    let hex = c.charCodeAt(0).toString(16);
-    if (hex.length < 2) {
-      hex = "0" + hex;
-    }
-    return "&#x" + hex.toUpperCase() + ";";
-  });
-}
-function textToHtml(str2) {
-  let html = escapeHtml(str2).replace(/\n/g, "<br />");
-  return "<div>" + html + "</div>";
-}
-function htmlToText(str2) {
-  str2 = str2.replace(/\r?\n/g, "").replace(/<\!\-\-.*?\-\->/gi, " ").replace(/<br\b[^>]*>/gi, "\n").replace(/<\/?(p|div|table|tr|td|th)\b[^>]*>/gi, "\n\n").replace(/<script\b[^>]*>.*?<\/script\b[^>]*>/gi, " ").replace(/^.*<body\b[^>]*>/i, "").replace(/^.*<\/head\b[^>]*>/i, "").replace(/^.*<\!doctype\b[^>]*>/i, "").replace(/<\/body\b[^>]*>.*$/i, "").replace(/<\/html\b[^>]*>.*$/i, "").replace(/<a\b[^>]*href\s*=\s*["']?([^\s"']+)[^>]*>/gi, " ($1) ").replace(/<\/?(span|em|i|strong|b|u|a)\b[^>]*>/gi, "").replace(/<li\b[^>]*>[\n\u0001\s]*/gi, "* ").replace(/<hr\b[^>]*>/g, "\n-------------\n").replace(/<[^>]*>/g, " ").replace(/\u0001/g, "\n").replace(/[ \t]+/g, " ").replace(/^\s+$/gm, "").replace(/\n\n+/g, "\n\n").replace(/^\n+/, "\n").replace(/\n+$/, "\n");
-  str2 = decodeHTMLEntities(str2);
-  return str2;
-}
-function formatTextAddress(address) {
-  return [].concat(address.name || []).concat(address.name ? `<${address.address}>` : address.address).join(" ");
-}
-function formatTextAddresses(addresses) {
-  let parts = [];
-  let processAddress = (address, partCounter) => {
-    if (partCounter) {
-      parts.push(", ");
-    }
-    if (address.group) {
-      let groupStart = `${address.name}:`;
-      let groupEnd = `;`;
-      parts.push(groupStart);
-      address.group.forEach(processAddress);
-      parts.push(groupEnd);
-    } else {
-      parts.push(formatTextAddress(address));
-    }
-  };
-  addresses.forEach(processAddress);
-  return parts.join("");
-}
-function formatHtmlAddress(address) {
-  return `<a href="mailto:${escapeHtml(address.address)}" class="postal-email-address">${escapeHtml(address.name || `<${address.address}>`)}</a>`;
-}
-function formatHtmlAddresses(addresses) {
-  let parts = [];
-  let processAddress = (address, partCounter) => {
-    if (partCounter) {
-      parts.push('<span class="postal-email-address-separator">, </span>');
-    }
-    if (address.group) {
-      let groupStart = `<span class="postal-email-address-group">${escapeHtml(address.name)}:</span>`;
-      let groupEnd = `<span class="postal-email-address-group">;</span>`;
-      parts.push(groupStart);
-      address.group.forEach(processAddress);
-      parts.push(groupEnd);
-    } else {
-      parts.push(formatHtmlAddress(address));
-    }
-  };
-  addresses.forEach(processAddress);
-  return parts.join(" ");
-}
-function foldLines(str2, lineLength, afterSpace) {
-  str2 = (str2 || "").toString();
-  lineLength = lineLength || 76;
-  let pos = 0, len = str2.length, result = "", line, match;
-  while (pos < len) {
-    line = str2.substr(pos, lineLength);
-    if (line.length < lineLength) {
-      result += line;
-      break;
-    }
-    if (match = line.match(/^[^\n\r]*(\r?\n|\r)/)) {
-      line = match[0];
-      result += line;
-      pos += line.length;
-      continue;
-    } else if ((match = line.match(/(\s+)[^\s]*$/)) && match[0].length - (afterSpace ? (match[1] || "").length : 0) < line.length) {
-      line = line.substr(0, line.length - (match[0].length - (afterSpace ? (match[1] || "").length : 0)));
-    } else if (match = str2.substr(pos + line.length).match(/^[^\s]+(\s*)/)) {
-      line = line + match[0].substr(0, match[0].length - (!afterSpace ? (match[1] || "").length : 0));
-    }
-    result += line;
-    pos += line.length;
-    if (pos < len) {
-      result += "\r\n";
-    }
-  }
-  return result;
-}
-function formatTextHeader(message) {
-  let rows = [];
-  if (message.from) {
-    rows.push({ key: "From", val: formatTextAddress(message.from) });
-  }
-  if (message.subject) {
-    rows.push({ key: "Subject", val: message.subject });
-  }
-  if (message.date) {
-    let dateOptions = {
-      year: "numeric",
-      month: "numeric",
-      day: "numeric",
-      hour: "numeric",
-      minute: "numeric",
-      second: "numeric",
-      hour12: false
-    };
-    let dateStr = typeof Intl === "undefined" ? message.date : new Intl.DateTimeFormat("default", dateOptions).format(new Date(message.date));
-    rows.push({ key: "Date", val: dateStr });
-  }
-  if (message.to && message.to.length) {
-    rows.push({ key: "To", val: formatTextAddresses(message.to) });
-  }
-  if (message.cc && message.cc.length) {
-    rows.push({ key: "Cc", val: formatTextAddresses(message.cc) });
-  }
-  if (message.bcc && message.bcc.length) {
-    rows.push({ key: "Bcc", val: formatTextAddresses(message.bcc) });
-  }
-  let maxKeyLength = rows.map((r) => r.key.length).reduce((acc, cur) => {
-    return cur > acc ? cur : acc;
-  }, 0);
-  rows = rows.flatMap((row) => {
-    let sepLen = maxKeyLength - row.key.length;
-    let prefix = `${row.key}: ${" ".repeat(sepLen)}`;
-    let emptyPrefix = `${" ".repeat(row.key.length + 1)} ${" ".repeat(sepLen)}`;
-    let foldedLines = foldLines(row.val, 80, true).split(/\r?\n/).map((line) => line.trim());
-    return foldedLines.map((line, i) => `${i ? emptyPrefix : prefix}${line}`);
-  });
-  let maxLineLength = rows.map((r) => r.length).reduce((acc, cur) => {
-    return cur > acc ? cur : acc;
-  }, 0);
-  let lineMarker = "-".repeat(maxLineLength);
-  let template = `
-${lineMarker}
-${rows.join("\n")}
-${lineMarker}
-`;
-  return template;
-}
-function formatHtmlHeader(message) {
-  let rows = [];
-  if (message.from) {
-    rows.push(
-      `<div class="postal-email-header-key">From</div><div class="postal-email-header-value">${formatHtmlAddress(message.from)}</div>`
-    );
-  }
-  if (message.subject) {
-    rows.push(
-      `<div class="postal-email-header-key">Subject</div><div class="postal-email-header-value postal-email-header-subject">${escapeHtml(
-        message.subject
-      )}</div>`
-    );
-  }
-  if (message.date) {
-    let dateOptions = {
-      year: "numeric",
-      month: "numeric",
-      day: "numeric",
-      hour: "numeric",
-      minute: "numeric",
-      second: "numeric",
-      hour12: false
-    };
-    let dateStr = typeof Intl === "undefined" ? message.date : new Intl.DateTimeFormat("default", dateOptions).format(new Date(message.date));
-    rows.push(
-      `<div class="postal-email-header-key">Date</div><div class="postal-email-header-value postal-email-header-date" data-date="${escapeHtml(
-        message.date
-      )}">${escapeHtml(dateStr)}</div>`
-    );
-  }
-  if (message.to && message.to.length) {
-    rows.push(
-      `<div class="postal-email-header-key">To</div><div class="postal-email-header-value">${formatHtmlAddresses(message.to)}</div>`
-    );
-  }
-  if (message.cc && message.cc.length) {
-    rows.push(
-      `<div class="postal-email-header-key">Cc</div><div class="postal-email-header-value">${formatHtmlAddresses(message.cc)}</div>`
-    );
-  }
-  if (message.bcc && message.bcc.length) {
-    rows.push(
-      `<div class="postal-email-header-key">Bcc</div><div class="postal-email-header-value">${formatHtmlAddresses(message.bcc)}</div>`
-    );
-  }
-  let template = `<div class="postal-email-header">${rows.length ? '<div class="postal-email-header-row">' : ""}${rows.join(
-    '</div>\n<div class="postal-email-header-row">'
-  )}${rows.length ? "</div>" : ""}</div>`;
-  return template;
-}
-
-// node_modules/postal-mime/src/address-parser.js
-function _handleAddress(tokens, depth) {
-  let isGroup = false;
-  let state = "text";
-  let address;
-  let addresses = [];
-  let data = {
-    address: [],
-    comment: [],
-    group: [],
-    text: [],
-    textWasQuoted: []
-    // Track which text tokens came from inside quotes
-  };
-  let i;
-  let len;
-  let insideQuotes = false;
-  for (i = 0, len = tokens.length; i < len; i++) {
-    let token = tokens[i];
-    let prevToken = i ? tokens[i - 1] : null;
-    if (token.type === "operator") {
-      switch (token.value) {
-        case "<":
-          state = "address";
-          insideQuotes = false;
-          break;
-        case "(":
-          state = "comment";
-          insideQuotes = false;
-          break;
-        case ":":
-          state = "group";
-          isGroup = true;
-          insideQuotes = false;
-          break;
-        case '"':
-          insideQuotes = !insideQuotes;
-          state = "text";
-          break;
-        default:
-          state = "text";
-          insideQuotes = false;
-          break;
-      }
-    } else if (token.value) {
-      if (state === "address") {
-        token.value = token.value.replace(/^[^<]*<\s*/, "");
-      }
-      if (prevToken && prevToken.noBreak && data[state].length) {
-        data[state][data[state].length - 1] += token.value;
-        if (state === "text" && insideQuotes) {
-          data.textWasQuoted[data.textWasQuoted.length - 1] = true;
-        }
-      } else {
-        data[state].push(token.value);
-        if (state === "text") {
-          data.textWasQuoted.push(insideQuotes);
-        }
-      }
-    }
-  }
-  if (!data.text.length && data.comment.length) {
-    data.text = data.comment;
-    data.comment = [];
-  }
-  if (isGroup) {
-    data.text = data.text.join(" ");
-    let groupMembers = [];
-    if (data.group.length) {
-      let parsedGroup = addressParser(data.group.join(","), { _depth: depth + 1 });
-      parsedGroup.forEach((member) => {
-        if (member.group) {
-          groupMembers = groupMembers.concat(member.group);
-        } else {
-          groupMembers.push(member);
-        }
-      });
-    }
-    addresses.push({
-      name: decodeWords(data.text || address && address.name),
-      group: groupMembers
-    });
-  } else {
-    if (!data.address.length && data.text.length) {
-      for (i = data.text.length - 1; i >= 0; i--) {
-        if (!data.textWasQuoted[i] && data.text[i].match(/^[^@\s]+@[^@\s]+$/)) {
-          data.address = data.text.splice(i, 1);
-          data.textWasQuoted.splice(i, 1);
-          break;
-        }
-      }
-      let _regexHandler = function(address2) {
-        if (!data.address.length) {
-          data.address = [address2.trim()];
-          return " ";
-        } else {
-          return address2;
-        }
-      };
-      if (!data.address.length) {
-        for (i = data.text.length - 1; i >= 0; i--) {
-          if (!data.textWasQuoted[i]) {
-            data.text[i] = data.text[i].replace(/\s*\b[^@\s]+@[^\s]+\b\s*/, _regexHandler).trim();
-            if (data.address.length) {
-              break;
-            }
-          }
-        }
-      }
-    }
-    if (!data.text.length && data.comment.length) {
-      data.text = data.comment;
-      data.comment = [];
-    }
-    if (data.address.length > 1) {
-      data.text = data.text.concat(data.address.splice(1));
-    }
-    data.text = data.text.join(" ");
-    data.address = data.address.join(" ");
-    if (!data.address && /^=\?[^=]+?=$/.test(data.text.trim())) {
-      const decodedText = decodeWords(data.text);
-      if (/<[^<>]+@[^<>]+>/.test(decodedText)) {
-        const parsedSubAddresses = addressParser(decodedText);
-        if (parsedSubAddresses && parsedSubAddresses.length) {
-          return parsedSubAddresses;
-        }
-      }
-      return [{ address: "", name: decodedText }];
-    }
-    address = {
-      address: data.address || data.text || "",
-      name: decodeWords(data.text || data.address || "")
-    };
-    if (address.address === address.name) {
-      if ((address.address || "").match(/@/)) {
-        address.name = "";
-      } else {
-        address.address = "";
-      }
-    }
-    addresses.push(address);
-  }
-  return addresses;
-}
-var Tokenizer = class {
-  constructor(str2) {
-    this.str = (str2 || "").toString();
-    this.operatorCurrent = "";
-    this.operatorExpecting = "";
-    this.node = null;
-    this.escaped = false;
-    this.list = [];
-    this.operators = {
-      '"': '"',
-      "(": ")",
-      "<": ">",
-      ",": "",
-      ":": ";",
-      // Semicolons are not a legal delimiter per the RFC2822 grammar other
-      // than for terminating a group, but they are also not valid for any
-      // other use in this context.  Given that some mail clients have
-      // historically allowed the semicolon as a delimiter equivalent to the
-      // comma in their UI, it makes sense to treat them the same as a comma
-      // when used outside of a group.
-      ";": ""
-    };
-  }
-  /**
-   * Tokenizes the original input string
-   *
-   * @return {Array} An array of operator|text tokens
-   */
-  tokenize() {
-    let list = [];
-    for (let i = 0, len = this.str.length; i < len; i++) {
-      let chr = this.str.charAt(i);
-      let nextChr = i < len - 1 ? this.str.charAt(i + 1) : null;
-      this.checkChar(chr, nextChr);
-    }
-    this.list.forEach((node) => {
-      node.value = (node.value || "").toString().trim();
-      if (node.value) {
-        list.push(node);
-      }
-    });
-    return list;
-  }
-  /**
-   * Checks if a character is an operator or text and acts accordingly
-   *
-   * @param {String} chr Character from the address field
-   */
-  checkChar(chr, nextChr) {
-    if (this.escaped) {
-    } else if (chr === this.operatorExpecting) {
-      this.node = {
-        type: "operator",
-        value: chr
-      };
-      if (nextChr && ![" ", "	", "\r", "\n", ",", ";"].includes(nextChr)) {
-        this.node.noBreak = true;
-      }
-      this.list.push(this.node);
-      this.node = null;
-      this.operatorExpecting = "";
-      this.escaped = false;
-      return;
-    } else if (!this.operatorExpecting && chr in this.operators) {
-      this.node = {
-        type: "operator",
-        value: chr
-      };
-      this.list.push(this.node);
-      this.node = null;
-      this.operatorExpecting = this.operators[chr];
-      this.escaped = false;
-      return;
-    } else if (this.operatorExpecting === '"' && chr === "\\") {
-      this.escaped = true;
-      return;
-    }
-    if (!this.node) {
-      this.node = {
-        type: "text",
-        value: ""
-      };
-      this.list.push(this.node);
-    }
-    if (chr === "\n") {
-      chr = " ";
-    }
-    if (chr.charCodeAt(0) >= 33 || [" ", "	"].includes(chr)) {
-      this.node.value += chr;
-    }
-    this.escaped = false;
-  }
-};
-var MAX_NESTED_GROUP_DEPTH = 50;
-function addressParser(str2, options) {
-  options = options || {};
-  let depth = options._depth || 0;
-  if (depth > MAX_NESTED_GROUP_DEPTH) {
-    return [];
-  }
-  let tokenizer = new Tokenizer(str2);
-  let tokens = tokenizer.tokenize();
-  let addresses = [];
-  let address = [];
-  let parsedAddresses = [];
-  tokens.forEach((token) => {
-    if (token.type === "operator" && (token.value === "," || token.value === ";")) {
-      if (address.length) {
-        addresses.push(address);
-      }
-      address = [];
-    } else {
-      address.push(token);
-    }
-  });
-  if (address.length) {
-    addresses.push(address);
-  }
-  addresses.forEach((address2) => {
-    address2 = _handleAddress(address2, depth);
-    if (address2.length) {
-      parsedAddresses = parsedAddresses.concat(address2);
-    }
-  });
-  if (options.flatten) {
-    let addresses2 = [];
-    let walkAddressList = (list) => {
-      list.forEach((address2) => {
-        if (address2.group) {
-          return walkAddressList(address2.group);
-        } else {
-          addresses2.push(address2);
-        }
-      });
-    };
-    walkAddressList(parsedAddresses);
-    return addresses2;
-  }
-  return parsedAddresses;
-}
-var address_parser_default = addressParser;
-
-// node_modules/postal-mime/src/base64-encoder.js
-function base64ArrayBuffer(arrayBuffer) {
-  var base64 = "";
-  var encodings = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  var bytes = new Uint8Array(arrayBuffer);
-  var byteLength = bytes.byteLength;
-  var byteRemainder = byteLength % 3;
-  var mainLength = byteLength - byteRemainder;
-  var a, b, c, d;
-  var chunk;
-  for (var i = 0; i < mainLength; i = i + 3) {
-    chunk = bytes[i] << 16 | bytes[i + 1] << 8 | bytes[i + 2];
-    a = (chunk & 16515072) >> 18;
-    b = (chunk & 258048) >> 12;
-    c = (chunk & 4032) >> 6;
-    d = chunk & 63;
-    base64 += encodings[a] + encodings[b] + encodings[c] + encodings[d];
-  }
-  if (byteRemainder == 1) {
-    chunk = bytes[mainLength];
-    a = (chunk & 252) >> 2;
-    b = (chunk & 3) << 4;
-    base64 += encodings[a] + encodings[b] + "==";
-  } else if (byteRemainder == 2) {
-    chunk = bytes[mainLength] << 8 | bytes[mainLength + 1];
-    a = (chunk & 64512) >> 10;
-    b = (chunk & 1008) >> 4;
-    c = (chunk & 15) << 2;
-    base64 += encodings[a] + encodings[b] + encodings[c] + "=";
-  }
-  return base64;
-}
-
 // node_modules/postal-mime/src/postal-mime.js
-var MAX_NESTING_DEPTH = 256;
-var MAX_HEADERS_SIZE = 2 * 1024 * 1024;
-var MAX_RFC822_NESTING_DEPTH = 10;
-function toCamelCase(key) {
-  return key.replace(/-(.)/g, (o, c) => c.toUpperCase());
-}
-function parseLimitOption(value, defaultValue, name) {
-  if (value === void 0 || value === null) {
-    return defaultValue;
-  }
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
-    throw new TypeError(`${name} must be a non-negative integer`);
-  }
-  return value;
-}
-var PostalMime = class _PostalMime {
-  // async so that an invalid option rejects the returned promise instead of throwing
-  // synchronously, which would escape a `.catch()` chain
-  static async parse(buf, options) {
-    const parser = new _PostalMime(options);
-    return parser.parse(buf);
-  }
-  // rfc822NestingDepth is internal state that nested parsers receive from their parent.
-  // It is deliberately a separate argument rather than an option, so that forwarding a
-  // caller supplied options object can not seed it and switch the recursion limit off.
-  constructor(options, rfc822NestingDepth = 0) {
-    this.options = options || {};
-    this.mimeOptions = {
-      maxNestingDepth: parseLimitOption(this.options.maxNestingDepth, MAX_NESTING_DEPTH, "maxNestingDepth"),
-      maxHeadersSize: parseLimitOption(this.options.maxHeadersSize, MAX_HEADERS_SIZE, "maxHeadersSize")
-    };
-    this.maxRfc822NestingDepth = parseLimitOption(
-      this.options.maxRfc822NestingDepth,
-      MAX_RFC822_NESTING_DEPTH,
-      "maxRfc822NestingDepth"
-    );
-    this.rfc822NestingDepth = rfc822NestingDepth;
-    this.root = this.currentNode = new MimeNode({
-      postalMime: this,
-      ...this.mimeOptions
-    });
-    this.boundaries = [];
-    this.textContent = {};
-    this.attachments = [];
-    this.attachmentEncoding = (this.options.attachmentEncoding || "").toString().replace(/[-_\s]/g, "").trim().toLowerCase() || "arraybuffer";
-    this.started = false;
-  }
-  async finalize() {
-    await this.root.finalize();
-  }
-  async processLine(line, isFinal) {
-    let boundaries = this.boundaries;
-    if (boundaries.length && line.length > 2 && line[0] === 45 && line[1] === 45) {
-      for (let i = boundaries.length - 1; i >= 0; i--) {
-        let boundary = boundaries[i];
-        if (line.length < boundary.value.length + 2) {
-          continue;
-        }
-        let boundaryMatches = true;
-        for (let j = 0; j < boundary.value.length; j++) {
-          if (line[j + 2] !== boundary.value[j]) {
-            boundaryMatches = false;
-            break;
-          }
-        }
-        if (!boundaryMatches) {
-          continue;
-        }
-        let boundaryEnd = boundary.value.length + 2;
-        let isTerminator = false;
-        if (line.length >= boundary.value.length + 4 && line[boundary.value.length + 2] === 45 && line[boundary.value.length + 3] === 45) {
-          isTerminator = true;
-          boundaryEnd = boundary.value.length + 4;
-        }
-        let hasValidTrailing = true;
-        for (let j = boundaryEnd; j < line.length; j++) {
-          if (line[j] !== 32 && line[j] !== 9) {
-            hasValidTrailing = false;
-            break;
-          }
-        }
-        if (!hasValidTrailing) {
-          continue;
-        }
-        if (isTerminator) {
-          await boundary.node.finalize();
-          this.currentNode = boundary.node.parentNode || this.root;
-        } else {
-          await boundary.node.finalizeChildNodes();
-          this.currentNode = new MimeNode({
-            postalMime: this,
-            parentNode: boundary.node,
-            parentMultipartType: boundary.node.contentType.multipart,
-            ...this.mimeOptions
-          });
-        }
-        if (isFinal) {
-          return this.finalize();
-        }
-        return;
-      }
-    }
-    this.currentNode.feed(line);
-    if (isFinal) {
-      return this.finalize();
-    }
-  }
-  readLine() {
-    let startPos = this.readPos;
-    let endPos = this.readPos;
-    while (this.readPos < this.av.length) {
-      const c = this.av[this.readPos++];
-      if (c !== 13 && c !== 10) {
-        endPos = this.readPos;
-      }
-      if (c === 10) {
-        return {
-          bytes: new Uint8Array(this.buf, startPos, endPos - startPos),
-          done: this.readPos >= this.av.length
-        };
-      }
-    }
-    return {
-      bytes: new Uint8Array(this.buf, startPos, endPos - startPos),
-      done: this.readPos >= this.av.length
-    };
-  }
-  async processNodeTree() {
-    let textContent = {};
-    let textTypes = /* @__PURE__ */ new Set();
-    let textMap = this.textMap = /* @__PURE__ */ new Map();
-    let forceRfc822Attachments = this.forceRfc822Attachments();
-    let walk = async (node, alternative, related) => {
-      alternative = alternative || false;
-      related = related || false;
-      if (!node.contentType.multipart) {
-        const inlineRfc822 = this.isInlineMessageRfc822(node) && !forceRfc822Attachments;
-        const rfc822DepthExceeded = inlineRfc822 && this.rfc822NestingDepth >= this.maxRfc822NestingDepth;
-        if (inlineRfc822 && !rfc822DepthExceeded) {
-          const subParser = new _PostalMime(
-            {
-              // Only the limits are inherited. Options that decide how a part
-              // is classified stay with the parser that was configured.
-              ...this.mimeOptions,
-              maxRfc822NestingDepth: this.maxRfc822NestingDepth,
-              // attachments are encoded by the parent parser, keep raw buffers here
-              attachmentEncoding: "arraybuffer"
-            },
-            this.rfc822NestingDepth + 1
-          );
-          node.subMessage = await subParser.parse(node.content);
-          if (!textMap.has(node)) {
-            textMap.set(node, {});
-          }
-          let textEntry = textMap.get(node);
-          if (node.subMessage.text || !node.subMessage.html) {
-            textEntry.plain = textEntry.plain || [];
-            textEntry.plain.push({ type: "subMessage", value: node.subMessage });
-            textTypes.add("plain");
-          }
-          if (node.subMessage.html) {
-            textEntry.html = textEntry.html || [];
-            textEntry.html.push({ type: "subMessage", value: node.subMessage });
-            textTypes.add("html");
-          }
-          if (subParser.textMap) {
-            subParser.textMap.forEach((subTextEntry, subTextNode) => {
-              textMap.set(subTextNode, subTextEntry);
-            });
-          }
-          for (let attachment of node.subMessage.attachments || []) {
-            this.attachments.push(attachment);
-          }
-        } else if (this.isInlineTextNode(node)) {
-          let textType = node.contentType.parsed.value.substr(node.contentType.parsed.value.indexOf("/") + 1);
-          let selectorNode = alternative || node;
-          if (!textMap.has(selectorNode)) {
-            textMap.set(selectorNode, {});
-          }
-          let textEntry = textMap.get(selectorNode);
-          textEntry[textType] = textEntry[textType] || [];
-          textEntry[textType].push({ type: "text", value: node.getTextContent() });
-          textTypes.add(textType);
-        } else if (node.content) {
-          const filename = node.contentDisposition?.parsed?.params?.filename || node.contentType.parsed.params.name || null;
-          const attachment = {
-            filename: filename ? decodeWords(filename) : null,
-            mimeType: node.contentType.parsed.value,
-            disposition: node.contentDisposition?.parsed?.value || null
-          };
-          if (related && node.contentId && !rfc822DepthExceeded) {
-            attachment.related = true;
-          }
-          if (rfc822DepthExceeded) {
-            attachment.rfc822DepthExceeded = true;
-          }
-          if (node.contentDescription) {
-            attachment.description = node.contentDescription;
-          }
-          if (node.contentId) {
-            attachment.contentId = node.contentId;
-          }
-          switch (node.contentType.parsed.value) {
-            // Special handling for calendar events
-            case "text/calendar":
-            case "application/ics": {
-              if (node.contentType.parsed.params.method) {
-                attachment.method = node.contentType.parsed.params.method.toString().toUpperCase().trim();
-              }
-              const decodedText = node.getTextContent().replace(/\r?\n/g, "\n").replace(/\n*$/, "\n");
-              attachment.content = textEncoder.encode(decodedText);
-              break;
-            }
-            // Regular attachments
-            default:
-              attachment.content = node.content;
-          }
-          this.attachments.push(attachment);
-        }
-      } else if (node.contentType.multipart === "alternative") {
-        alternative = node;
-      } else if (node.contentType.multipart === "related") {
-        related = node;
-      }
-      for (let childNode of node.childNodes) {
-        await walk(childNode, alternative, related);
-      }
-    };
-    await walk(this.root, false, false);
-    textMap.forEach((mapEntry) => {
-      textTypes.forEach((textType) => {
-        if (!textContent[textType]) {
-          textContent[textType] = [];
-        }
-        if (mapEntry[textType]) {
-          mapEntry[textType].forEach((textEntry) => {
-            switch (textEntry.type) {
-              case "text":
-                textContent[textType].push(textEntry.value);
-                break;
-              case "subMessage":
-                {
-                  switch (textType) {
-                    case "html":
-                      textContent[textType].push(formatHtmlHeader(textEntry.value));
-                      break;
-                    case "plain":
-                      textContent[textType].push(formatTextHeader(textEntry.value));
-                      break;
-                  }
-                }
-                break;
-            }
-          });
-        } else {
-          let alternativeType;
-          switch (textType) {
-            case "html":
-              alternativeType = "plain";
-              break;
-            case "plain":
-              alternativeType = "html";
-              break;
-          }
-          (mapEntry[alternativeType] || []).forEach((textEntry) => {
-            switch (textEntry.type) {
-              case "text":
-                switch (textType) {
-                  case "html":
-                    textContent[textType].push(textToHtml(textEntry.value));
-                    break;
-                  case "plain":
-                    textContent[textType].push(htmlToText(textEntry.value));
-                    break;
-                }
-                break;
-              case "subMessage":
-                {
-                  switch (textType) {
-                    case "html":
-                      textContent[textType].push(formatHtmlHeader(textEntry.value));
-                      break;
-                    case "plain":
-                      textContent[textType].push(formatTextHeader(textEntry.value));
-                      break;
-                  }
-                }
-                break;
-            }
-          });
-        }
-      });
-    });
-    Object.keys(textContent).forEach((textType) => {
-      textContent[textType] = textContent[textType].join("\n");
-    });
-    this.textContent = textContent;
-  }
-  isInlineTextNode(node) {
-    if (node.contentDisposition?.parsed?.value === "attachment") {
-      return false;
-    }
-    switch (node.contentType.parsed?.value) {
-      case "text/html":
-      case "text/plain":
-        return true;
-      case "text/calendar":
-      case "text/csv":
-      default:
-        return false;
-    }
-  }
-  isInlineMessageRfc822(node) {
-    if (node.contentType.parsed?.value !== "message/rfc822") {
-      return false;
-    }
-    let disposition = node.contentDisposition?.parsed?.value || (this.options.rfc822Attachments ? "attachment" : "inline");
-    return disposition === "inline";
-  }
-  // Check if this is a specially crafted report email where message/rfc822 content should not be inlined
-  forceRfc822Attachments() {
-    if (this.options.forceRfc822Attachments) {
-      return true;
-    }
-    let forceRfc822Attachments = false;
-    let walk = (node) => {
-      if (!node.contentType.multipart) {
-        if (node.contentType.parsed && ["message/delivery-status", "message/feedback-report"].includes(node.contentType.parsed.value)) {
-          forceRfc822Attachments = true;
-        }
-      }
-      for (let childNode of node.childNodes) {
-        walk(childNode);
-      }
-    };
-    walk(this.root);
-    return forceRfc822Attachments;
-  }
-  async resolveStream(stream) {
-    let chunkLen = 0;
-    let chunks = [];
-    const reader = stream.getReader();
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) {
-        break;
-      }
-      chunks.push(value);
-      chunkLen += value.length;
-    }
-    const result = new Uint8Array(chunkLen);
-    let chunkPointer = 0;
-    for (let chunk of chunks) {
-      result.set(chunk, chunkPointer);
-      chunkPointer += chunk.length;
-    }
-    return result;
-  }
-  async parse(buf) {
-    if (this.started) {
-      throw new Error("Can not reuse parser, create a new PostalMime object");
-    }
-    this.started = true;
-    if (buf && typeof buf.getReader === "function") {
-      buf = await this.resolveStream(buf);
-    }
-    buf = buf || new ArrayBuffer(0);
-    if (typeof buf === "string") {
-      buf = textEncoder.encode(buf);
-    }
-    if (buf instanceof Blob || Object.prototype.toString.call(buf) === "[object Blob]") {
-      buf = await blobToArrayBuffer(buf);
-    }
-    if (buf.buffer instanceof ArrayBuffer) {
-      buf = new Uint8Array(buf).buffer;
-    }
-    this.buf = buf;
-    this.av = new Uint8Array(buf);
-    this.readPos = 0;
-    while (this.readPos < this.av.length) {
-      const line = this.readLine();
-      await this.processLine(line.bytes, line.done);
-    }
-    await this.processNodeTree();
-    const message = {
-      headers: this.root.headers.map((entry) => ({ key: entry.key, originalKey: entry.originalKey, value: entry.value })).reverse()
-    };
-    for (const key of ["from", "sender"]) {
-      const addressHeader = this.root.headers.find((line) => line.key === key);
-      if (addressHeader && addressHeader.value) {
-        const addresses = address_parser_default(addressHeader.value);
-        if (addresses && addresses.length) {
-          message[key] = addresses[0];
-        }
-      }
-    }
-    for (const key of ["delivered-to", "return-path"]) {
-      const addressHeader = this.root.headers.find((line) => line.key === key);
-      if (addressHeader && addressHeader.value) {
-        const addresses = address_parser_default(addressHeader.value);
-        if (addresses && addresses.length && addresses[0].address) {
-          const camelKey = toCamelCase(key);
-          message[camelKey] = addresses[0].address;
-        }
-      }
-    }
-    for (const key of ["to", "cc", "bcc", "reply-to"]) {
-      const addressHeaders = this.root.headers.filter((line) => line.key === key);
-      let addresses = [];
-      addressHeaders.filter((entry) => entry && entry.value).map((entry) => address_parser_default(entry.value)).forEach((parsed) => addresses = addresses.concat(parsed || []));
-      if (addresses && addresses.length) {
-        const camelKey = toCamelCase(key);
-        message[camelKey] = addresses;
-      }
-    }
-    for (const key of ["subject", "message-id", "in-reply-to", "references"]) {
-      const header = this.root.headers.find((line) => line.key === key);
-      if (header && header.value) {
-        const camelKey = toCamelCase(key);
-        message[camelKey] = decodeWords(header.value);
-      }
-    }
-    let dateHeader = this.root.headers.find((line) => line.key === "date");
-    if (dateHeader) {
-      let date = new Date(dateHeader.value);
-      if (date.toString() === "Invalid Date") {
-        date = dateHeader.value;
-      } else {
-        date = date.toISOString();
-      }
-      message.date = date;
-    }
-    if (this.textContent?.html) {
-      message.html = this.textContent.html;
-    }
-    if (this.textContent?.plain) {
-      message.text = this.textContent.plain;
-    }
-    message.attachments = this.attachments;
-    message.headerLines = (this.root.rawHeaderLines || []).slice().reverse();
-    switch (this.attachmentEncoding) {
-      case "arraybuffer":
-        break;
-      case "base64":
-        for (let attachment of message.attachments || []) {
-          if (attachment?.content) {
-            attachment.content = base64ArrayBuffer(attachment.content);
-            attachment.encoding = "base64";
-          }
-        }
-        break;
-      case "utf8":
-        let attachmentDecoder = new TextDecoder("utf8");
-        for (let attachment of message.attachments || []) {
-          if (attachment?.content) {
-            attachment.content = attachmentDecoder.decode(attachment.content);
-            attachment.encoding = "utf8";
-          }
-        }
-        break;
-      default:
-        throw new Error("Unknown attachment encoding");
-    }
-    return message;
-  }
-};
+var postal_mime_default = "import MimeNode from './mime-node.js';\nimport { textToHtml, htmlToText, formatTextHeader, formatHtmlHeader } from './text-format.js';\nimport addressParser from './address-parser.js';\nimport { decodeWords, textEncoder, blobToArrayBuffer } from './decode-strings.js';\nimport { base64ArrayBuffer } from './base64-encoder.js';\n\nexport { addressParser, decodeWords };\n\nconst MAX_NESTING_DEPTH = 256;\nconst MAX_HEADERS_SIZE = 2 * 1024 * 1024;\n// Inline message/rfc822 parts are parsed recursively. Without a dedicated limit\n// each nesting level spawns a new parser that retains the full nested message,\n// so a small crafted email can exhaust memory (OOM crash). Cap the recursion and\n// treat deeper nested messages as regular attachments instead.\nconst MAX_RFC822_NESTING_DEPTH = 10;\n\nfunction toCamelCase(key) {\n    return key.replace(/-(.)/g, (o, c) => c.toUpperCase());\n}\n\n// Limit options must be validated rather than falsy-coalesced. `0` would silently\n// restore the default, and a string or NaN disables the limit altogether, because\n// every `size > limit` comparison against such a value is false. Callers that\n// forward a request supplied options object would otherwise hand an attacker a way\n// to turn the limits off.\nfunction parseLimitOption(value, defaultValue, name) {\n    if (value === undefined || value === null) {\n        return defaultValue;\n    }\n\n    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {\n        throw new TypeError(`${name} must be a non-negative integer`);\n    }\n\n    return value;\n}\n\nexport default class PostalMime {\n    // async so that an invalid option rejects the returned promise instead of throwing\n    // synchronously, which would escape a `.catch()` chain\n    static async parse(buf, options) {\n        const parser = new PostalMime(options);\n        return parser.parse(buf);\n    }\n\n    // rfc822NestingDepth is internal state that nested parsers receive from their parent.\n    // It is deliberately a separate argument rather than an option, so that forwarding a\n    // caller supplied options object can not seed it and switch the recursion limit off.\n    constructor(options, rfc822NestingDepth = 0) {\n        this.options = options || {};\n        this.mimeOptions = {\n            maxNestingDepth: parseLimitOption(this.options.maxNestingDepth, MAX_NESTING_DEPTH, 'maxNestingDepth'),\n            maxHeadersSize: parseLimitOption(this.options.maxHeadersSize, MAX_HEADERS_SIZE, 'maxHeadersSize')\n        };\n\n        // A limit of 0 disables inline parsing entirely, so every message/rfc822 part\n        // becomes an attachment.\n        this.maxRfc822NestingDepth = parseLimitOption(\n            this.options.maxRfc822NestingDepth,\n            MAX_RFC822_NESTING_DEPTH,\n            'maxRfc822NestingDepth'\n        );\n        this.rfc822NestingDepth = rfc822NestingDepth;\n\n        this.root = this.currentNode = new MimeNode({\n            postalMime: this,\n            ...this.mimeOptions\n        });\n        this.boundaries = [];\n\n        this.textContent = {};\n        this.attachments = [];\n\n        this.attachmentEncoding =\n            (this.options.attachmentEncoding || '')\n                .toString()\n                .replace(/[-_\\s]/g, '')\n                .trim()\n                .toLowerCase() || 'arraybuffer';\n\n        this.started = false;\n    }\n\n    async finalize() {\n        // close all pending nodes\n        await this.root.finalize();\n    }\n\n    async processLine(line, isFinal) {\n        let boundaries = this.boundaries;\n\n        // check if this is a mime boundary\n        if (boundaries.length && line.length > 2 && line[0] === 0x2d && line[1] === 0x2d) {\n            // could be a boundary marker\n            for (let i = boundaries.length - 1; i >= 0; i--) {\n                let boundary = boundaries[i];\n\n                // Line must be at least long enough for \"--\" + boundary\n                if (line.length < boundary.value.length + 2) {\n                    continue;\n                }\n\n                // Check if boundary value matches\n                let boundaryMatches = true;\n                for (let j = 0; j < boundary.value.length; j++) {\n                    if (line[j + 2] !== boundary.value[j]) {\n                        boundaryMatches = false;\n                        break;\n                    }\n                }\n                if (!boundaryMatches) {\n                    continue;\n                }\n\n                // Check for terminator (-- after boundary) and determine where boundary ends\n                let boundaryEnd = boundary.value.length + 2;\n                let isTerminator = false;\n\n                if (\n                    line.length >= boundary.value.length + 4 &&\n                    line[boundary.value.length + 2] === 0x2d &&\n                    line[boundary.value.length + 3] === 0x2d\n                ) {\n                    isTerminator = true;\n                    boundaryEnd = boundary.value.length + 4;\n                }\n\n                // RFC 2046: boundary line may have trailing whitespace (space/tab) before CRLF\n                let hasValidTrailing = true;\n                for (let j = boundaryEnd; j < line.length; j++) {\n                    if (line[j] !== 0x20 && line[j] !== 0x09) {\n                        hasValidTrailing = false;\n                        break;\n                    }\n                }\n                if (!hasValidTrailing) {\n                    continue;\n                }\n\n                if (isTerminator) {\n                    await boundary.node.finalize();\n\n                    this.currentNode = boundary.node.parentNode || this.root;\n                } else {\n                    // finalize any open child nodes (should be just one though)\n                    await boundary.node.finalizeChildNodes();\n\n                    this.currentNode = new MimeNode({\n                        postalMime: this,\n                        parentNode: boundary.node,\n                        parentMultipartType: boundary.node.contentType.multipart,\n                        ...this.mimeOptions\n                    });\n                }\n\n                if (isFinal) {\n                    return this.finalize();\n                }\n\n                return;\n            }\n        }\n\n        this.currentNode.feed(line);\n\n        if (isFinal) {\n            return this.finalize();\n        }\n    }\n\n    readLine() {\n        let startPos = this.readPos;\n        let endPos = this.readPos;\n\n        while (this.readPos < this.av.length) {\n            const c = this.av[this.readPos++];\n\n            if (c !== 0x0d && c !== 0x0a) {\n                endPos = this.readPos;\n            }\n\n            if (c === 0x0a) {\n                return {\n                    bytes: new Uint8Array(this.buf, startPos, endPos - startPos),\n                    done: this.readPos >= this.av.length\n                };\n            }\n        }\n\n        return {\n            bytes: new Uint8Array(this.buf, startPos, endPos - startPos),\n            done: this.readPos >= this.av.length\n        };\n    }\n\n    async processNodeTree() {\n        // get text nodes\n\n        let textContent = {};\n\n        let textTypes = new Set();\n        let textMap = (this.textMap = new Map());\n\n        let forceRfc822Attachments = this.forceRfc822Attachments();\n\n        let walk = async (node, alternative, related) => {\n            alternative = alternative || false;\n            related = related || false;\n\n            if (!node.contentType.multipart) {\n                const inlineRfc822 = this.isInlineMessageRfc822(node) && !forceRfc822Attachments;\n                const rfc822DepthExceeded = inlineRfc822 && this.rfc822NestingDepth >= this.maxRfc822NestingDepth;\n\n                // is it inline message/rfc822\n                if (inlineRfc822 && !rfc822DepthExceeded) {\n                    const subParser = new PostalMime(\n                        {\n                            // Only the limits are inherited. Options that decide how a part\n                            // is classified stay with the parser that was configured.\n                            ...this.mimeOptions,\n                            maxRfc822NestingDepth: this.maxRfc822NestingDepth,\n                            // attachments are encoded by the parent parser, keep raw buffers here\n                            attachmentEncoding: 'arraybuffer'\n                        },\n                        this.rfc822NestingDepth + 1\n                    );\n                    node.subMessage = await subParser.parse(node.content);\n\n                    if (!textMap.has(node)) {\n                        textMap.set(node, {});\n                    }\n\n                    let textEntry = textMap.get(node);\n\n                    // default to text if there is no content\n                    if (node.subMessage.text || !node.subMessage.html) {\n                        textEntry.plain = textEntry.plain || [];\n                        textEntry.plain.push({ type: 'subMessage', value: node.subMessage });\n                        textTypes.add('plain');\n                    }\n\n                    if (node.subMessage.html) {\n                        textEntry.html = textEntry.html || [];\n                        textEntry.html.push({ type: 'subMessage', value: node.subMessage });\n                        textTypes.add('html');\n                    }\n\n                    if (subParser.textMap) {\n                        subParser.textMap.forEach((subTextEntry, subTextNode) => {\n                            textMap.set(subTextNode, subTextEntry);\n                        });\n                    }\n\n                    for (let attachment of node.subMessage.attachments || []) {\n                        this.attachments.push(attachment);\n                    }\n                }\n\n                // is it text?\n                else if (this.isInlineTextNode(node)) {\n                    let textType = node.contentType.parsed.value.substr(node.contentType.parsed.value.indexOf('/') + 1);\n\n                    let selectorNode = alternative || node;\n                    if (!textMap.has(selectorNode)) {\n                        textMap.set(selectorNode, {});\n                    }\n\n                    let textEntry = textMap.get(selectorNode);\n                    textEntry[textType] = textEntry[textType] || [];\n                    textEntry[textType].push({ type: 'text', value: node.getTextContent() });\n                    textTypes.add(textType);\n                }\n\n                // is it an attachment\n                else if (node.content) {\n                    const filename =\n                        node.contentDisposition?.parsed?.params?.filename ||\n                        node.contentType.parsed.params.name ||\n                        null;\n                    const attachment = {\n                        filename: filename ? decodeWords(filename) : null,\n                        mimeType: node.contentType.parsed.value,\n                        disposition: node.contentDisposition?.parsed?.value || null\n                    };\n\n                    // A nested message that was not parsed is not a renderable inline\n                    // resource, so it must not join the cid map behind an <img src>.\n                    if (related && node.contentId && !rfc822DepthExceeded) {\n                        attachment.related = true;\n                    }\n\n                    if (rfc822DepthExceeded) {\n                        // Tell the caller this part would have been parsed inline but hit\n                        // maxRfc822NestingDepth, so anything inside it is not reflected in\n                        // email.text, email.html or email.attachments.\n                        attachment.rfc822DepthExceeded = true;\n                    }\n\n                    if (node.contentDescription) {\n                        attachment.description = node.contentDescription;\n                    }\n\n                    if (node.contentId) {\n                        attachment.contentId = node.contentId;\n                    }\n\n                    switch (node.contentType.parsed.value) {\n                        // Special handling for calendar events\n                        case 'text/calendar':\n                        case 'application/ics': {\n                            if (node.contentType.parsed.params.method) {\n                                attachment.method = node.contentType.parsed.params.method\n                                    .toString()\n                                    .toUpperCase()\n                                    .trim();\n                            }\n\n                            // Enforce into unicode\n                            const decodedText = node.getTextContent().replace(/\\r?\\n/g, '\\n').replace(/\\n*$/, '\\n');\n                            attachment.content = textEncoder.encode(decodedText);\n                            break;\n                        }\n\n                        // Regular attachments\n                        default:\n                            attachment.content = node.content;\n                    }\n\n                    this.attachments.push(attachment);\n                }\n            } else if (node.contentType.multipart === 'alternative') {\n                alternative = node;\n            } else if (node.contentType.multipart === 'related') {\n                related = node;\n            }\n\n            for (let childNode of node.childNodes) {\n                await walk(childNode, alternative, related);\n            }\n        };\n\n        await walk(this.root, false, false);\n\n        textMap.forEach(mapEntry => {\n            textTypes.forEach(textType => {\n                if (!textContent[textType]) {\n                    textContent[textType] = [];\n                }\n\n                if (mapEntry[textType]) {\n                    mapEntry[textType].forEach(textEntry => {\n                        switch (textEntry.type) {\n                            case 'text':\n                                textContent[textType].push(textEntry.value);\n                                break;\n\n                            case 'subMessage':\n                                {\n                                    switch (textType) {\n                                        case 'html':\n                                            textContent[textType].push(formatHtmlHeader(textEntry.value));\n                                            break;\n                                        case 'plain':\n                                            textContent[textType].push(formatTextHeader(textEntry.value));\n                                            break;\n                                    }\n                                }\n                                break;\n                        }\n                    });\n                } else {\n                    let alternativeType;\n                    switch (textType) {\n                        case 'html':\n                            alternativeType = 'plain';\n                            break;\n                        case 'plain':\n                            alternativeType = 'html';\n                            break;\n                    }\n\n                    (mapEntry[alternativeType] || []).forEach(textEntry => {\n                        switch (textEntry.type) {\n                            case 'text':\n                                switch (textType) {\n                                    case 'html':\n                                        textContent[textType].push(textToHtml(textEntry.value));\n                                        break;\n                                    case 'plain':\n                                        textContent[textType].push(htmlToText(textEntry.value));\n                                        break;\n                                }\n                                break;\n\n                            case 'subMessage':\n                                {\n                                    switch (textType) {\n                                        case 'html':\n                                            textContent[textType].push(formatHtmlHeader(textEntry.value));\n                                            break;\n                                        case 'plain':\n                                            textContent[textType].push(formatTextHeader(textEntry.value));\n                                            break;\n                                    }\n                                }\n                                break;\n                        }\n                    });\n                }\n            });\n        });\n\n        Object.keys(textContent).forEach(textType => {\n            textContent[textType] = textContent[textType].join('\\n');\n        });\n\n        this.textContent = textContent;\n    }\n\n    isInlineTextNode(node) {\n        if (node.contentDisposition?.parsed?.value === 'attachment') {\n            // no matter the type, this is an attachment\n            return false;\n        }\n\n        switch (node.contentType.parsed?.value) {\n            case 'text/html':\n            case 'text/plain':\n                return true;\n\n            case 'text/calendar':\n            case 'text/csv':\n            default:\n                return false;\n        }\n    }\n\n    isInlineMessageRfc822(node) {\n        if (node.contentType.parsed?.value !== 'message/rfc822') {\n            return false;\n        }\n        let disposition =\n            node.contentDisposition?.parsed?.value || (this.options.rfc822Attachments ? 'attachment' : 'inline');\n        return disposition === 'inline';\n    }\n\n    // Check if this is a specially crafted report email where message/rfc822 content should not be inlined\n    forceRfc822Attachments() {\n        if (this.options.forceRfc822Attachments) {\n            return true;\n        }\n\n        let forceRfc822Attachments = false;\n        let walk = node => {\n            if (!node.contentType.multipart) {\n                if (\n                    node.contentType.parsed &&\n                    ['message/delivery-status', 'message/feedback-report'].includes(node.contentType.parsed.value)\n                ) {\n                    forceRfc822Attachments = true;\n                }\n            }\n\n            for (let childNode of node.childNodes) {\n                walk(childNode);\n            }\n        };\n        walk(this.root);\n        return forceRfc822Attachments;\n    }\n\n    async resolveStream(stream) {\n        let chunkLen = 0;\n        let chunks = [];\n        const reader = stream.getReader();\n\n        while (true) {\n            const { done, value } = await reader.read();\n            if (done) {\n                break;\n            }\n            chunks.push(value);\n            chunkLen += value.length;\n        }\n\n        const result = new Uint8Array(chunkLen);\n        let chunkPointer = 0;\n        for (let chunk of chunks) {\n            result.set(chunk, chunkPointer);\n            chunkPointer += chunk.length;\n        }\n\n        return result;\n    }\n\n    async parse(buf) {\n        if (this.started) {\n            throw new Error('Can not reuse parser, create a new PostalMime object');\n        }\n        this.started = true;\n\n        // Check if the input is a readable stream and resolve it into an ArrayBuffer\n        if (buf && typeof buf.getReader === 'function') {\n            buf = await this.resolveStream(buf);\n        }\n\n        // Should it throw for an empty value instead of defaulting to an empty ArrayBuffer?\n        buf = buf || new ArrayBuffer(0);\n\n        // Cast string input to Uint8Array\n        if (typeof buf === 'string') {\n            buf = textEncoder.encode(buf);\n        }\n\n        // Cast Blob to ArrayBuffer\n        if (buf instanceof Blob || Object.prototype.toString.call(buf) === '[object Blob]') {\n            buf = await blobToArrayBuffer(buf);\n        }\n\n        // Cast Node.js Buffer object or Uint8Array into ArrayBuffer\n        if (buf.buffer instanceof ArrayBuffer) {\n            buf = new Uint8Array(buf).buffer;\n        }\n\n        this.buf = buf;\n\n        this.av = new Uint8Array(buf);\n        this.readPos = 0;\n\n        while (this.readPos < this.av.length) {\n            const line = this.readLine();\n\n            await this.processLine(line.bytes, line.done);\n        }\n\n        await this.processNodeTree();\n\n        const message = {\n            headers: this.root.headers\n                .map(entry => ({ key: entry.key, originalKey: entry.originalKey, value: entry.value }))\n                .reverse()\n        };\n\n        for (const key of ['from', 'sender']) {\n            const addressHeader = this.root.headers.find(line => line.key === key);\n            if (addressHeader && addressHeader.value) {\n                const addresses = addressParser(addressHeader.value);\n                if (addresses && addresses.length) {\n                    message[key] = addresses[0];\n                }\n            }\n        }\n\n        for (const key of ['delivered-to', 'return-path']) {\n            const addressHeader = this.root.headers.find(line => line.key === key);\n            if (addressHeader && addressHeader.value) {\n                const addresses = addressParser(addressHeader.value);\n                if (addresses && addresses.length && addresses[0].address) {\n                    const camelKey = toCamelCase(key);\n                    message[camelKey] = addresses[0].address;\n                }\n            }\n        }\n\n        for (const key of ['to', 'cc', 'bcc', 'reply-to']) {\n            const addressHeaders = this.root.headers.filter(line => line.key === key);\n            let addresses = [];\n\n            addressHeaders\n                .filter(entry => entry && entry.value)\n                .map(entry => addressParser(entry.value))\n                .forEach(parsed => (addresses = addresses.concat(parsed || [])));\n\n            if (addresses && addresses.length) {\n                const camelKey = toCamelCase(key);\n                message[camelKey] = addresses;\n            }\n        }\n\n        for (const key of ['subject', 'message-id', 'in-reply-to', 'references']) {\n            const header = this.root.headers.find(line => line.key === key);\n            if (header && header.value) {\n                const camelKey = toCamelCase(key);\n                message[camelKey] = decodeWords(header.value);\n            }\n        }\n\n        let dateHeader = this.root.headers.find(line => line.key === 'date');\n        if (dateHeader) {\n            let date = new Date(dateHeader.value);\n            if (date.toString() === 'Invalid Date') {\n                date = dateHeader.value;\n            } else {\n                // enforce ISO format if seems to be a valid date\n                date = date.toISOString();\n            }\n            message.date = date;\n        }\n\n        if (this.textContent?.html) {\n            message.html = this.textContent.html;\n        }\n\n        if (this.textContent?.plain) {\n            message.text = this.textContent.plain;\n        }\n\n        message.attachments = this.attachments;\n\n        // Expose raw header lines (reversed to match headers array order)\n        message.headerLines = (this.root.rawHeaderLines || []).slice().reverse();\n\n        switch (this.attachmentEncoding) {\n            case 'arraybuffer':\n                break;\n\n            case 'base64':\n                for (let attachment of message.attachments || []) {\n                    if (attachment?.content) {\n                        attachment.content = base64ArrayBuffer(attachment.content);\n                        attachment.encoding = 'base64';\n                    }\n                }\n                break;\n\n            case 'utf8':\n                let attachmentDecoder = new TextDecoder('utf8');\n                for (let attachment of message.attachments || []) {\n                    if (attachment?.content) {\n                        attachment.content = attachmentDecoder.decode(attachment.content);\n                        attachment.encoding = 'utf8';\n                    }\n                }\n                break;\n\n            default:\n                throw new Error('Unknown attachment encoding');\n        }\n\n        return message;\n    }\n}\n";
 
 // src/email/handler.ts
 async function maybeForward(message, env, config) {
@@ -5313,7 +2129,7 @@ async function handleIncomingEmail(message, env) {
   });
   let parsed;
   try {
-    parsed = await PostalMime.parse(rawBuffer);
+    parsed = await postal_mime_default.parse(rawBuffer);
   } catch (error) {
     await rawPut;
     await env.DB.prepare(
@@ -5454,9 +2270,24 @@ async function handleIncomingEmail(message, env) {
   await maybeForward(message, env, effectiveConfig);
 }
 
-// src/index.ts
-var index_default = {
-  fetch: fetchHandler,
+// ../../proactivity/worker-standalone-check/entry.ts
+var ASSETS = {
+  "/": [public_default, "text/html; charset=utf-8"],
+  "/index.html": [public_default, "text/html; charset=utf-8"],
+  "/app.js": [app_default, "text/javascript; charset=utf-8"],
+  "/styles.css": [styles_default, "text/css; charset=utf-8"],
+  "/appearance-init.js": [appearance_init_default, "text/javascript; charset=utf-8"]
+};
+var entry_default = {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith("/api/") && !env.ASSETS) {
+      const hit = ASSETS[url.pathname];
+      if (!hit) return new Response("Not found", { status: 404 });
+      return new Response(hit[0], { headers: { "content-type": hit[1] } });
+    }
+    return fetchHandler(request, env, ctx);
+  },
   async email(message, env, ctx) {
     await handleIncomingEmail(message, env);
     ctx.waitUntil(purgeExpiredTrash(env).catch(() => {
@@ -5464,5 +2295,5 @@ var index_default = {
   }
 };
 export {
-  index_default as default
+  entry_default as default
 };
