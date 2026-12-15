@@ -449,7 +449,7 @@
       `<!doctype html><html><head><meta charset="utf-8">` +
       `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:${allowRemote ? " https: http:" : ""}; style-src 'unsafe-inline'">` +
       `<base target="_blank"><style>img{max-width:100%;height:auto}</style></head><body>${htmlBody}</body></html>`;
-    const htmlPreview = e.html_body ? buildPreview(false) : "";
+    const htmlPreview = e.html_body ? buildPreview(true) : "";
     $("mail-detail").innerHTML = `
       <button type="button" class="secondary detail-back" id="detail-back">← 返回列表</button>
       <div class="detail-actions detail-actions-top">
@@ -483,10 +483,9 @@
       ${e.html_body ? `<div class="detail-actions">
         <button class="secondary" data-view-body="text">纯文本</button>
         <button class="secondary" data-view-body="html">HTML 预览</button>
-        ${hasRemoteImages ? `<button class="secondary" id="load-remote-images">显示远程图片</button>` : ""}
       </div>` : ""}
-      <div class="detail-body" id="detail-text">${escapeText(body)}</div>
-      ${e.html_body ? `<iframe class="detail-html hidden" id="detail-html" sandbox="" referrerpolicy="no-referrer" srcdoc="${escapeText(htmlPreview)}"></iframe>` : ""}`;
+      <div class="detail-body${e.html_body ? " hidden" : ""}" id="detail-text">${escapeText(body)}</div>
+      ${e.html_body ? `<iframe class="detail-html" id="detail-html" sandbox="" referrerpolicy="no-referrer" srcdoc="${escapeText(htmlPreview)}"></iframe>` : ""}`;
 
     $("mail-detail").classList.add("detail-open");
     $("mail-detail").scrollTop = 0;
