@@ -149,6 +149,7 @@
             <input id="address-note" placeholder="备注（可选）">
             <button>创建地址</button>
           </form>
+          <div id="address-unassigned" class="unassigned-banner hidden"></div>
           <div id="address-list" class="simple-list"></div>
         </div>
       </section>
@@ -162,6 +163,8 @@
             <input id="user-display" placeholder="显示名（可选）">
             <input id="user-password" type="password" placeholder="初始密码（至少 8 位）" required>
             <select id="user-role"><option value="user">普通用户</option><option value="admin">管理员</option></select>
+            <select id="user-bind-address"><option value="">绑定邮箱（可选）：不绑定</option></select>
+            <input id="user-bind-new" type="email" placeholder="或输入新邮箱地址创建并绑定（可选）">
             <button>创建账户</button>
           </form>
           <div id="user-list" class="simple-list"></div>

@@ -201,18 +201,45 @@
     return "待手动配置路由";
   }
 
+  async function assignAddress(addressId, ownerUserId) {
+    await api(`/api/addresses/${encodeURIComponent(addressId)}`, {
+      method: "PATCH", body: JSON.stringify({ ownerUserId })
+    });
+    await loadAddresses();
+    if (isAdmin()) await loadUsers();
+  }
+
+  function renderUserBindOptions() {
+    const select = $("user-bind-address");
+    if (!select) return;
+    const current = select.value;
+    const unassigned = addresses.filter((a) => !a.owner_user_id);
+    select.innerHTML = '<option value="">绑定邮箱（可选）：不绑定</option>' +
+      unassigned.map((a) =>
+        `<option value="${escapeText(a.id)}">绑定未分配邮箱：${escapeText(a.address)}</option>`).join("");
+    if ([...select.options].some((o) => o.value === current)) select.value = current;
+  }
+
   async function loadAddresses() {
     if (isAdmin() && users.length === 0) await loadUsers();
     const data = await api("/api/addresses");
     addresses = data.addresses;
     renderMailboxSwitcher();
     renderBatchTargets();
+    renderUserBindOptions();
+    const unassignedCount = isAdmin() ? addresses.filter((a) => !a.owner_user_id).length : 0;
+    const banner = $("address-unassigned");
+    banner.classList.toggle("hidden", unassignedCount === 0);
+    banner.textContent = unassignedCount
+      ? `有 ${unassignedCount} 个邮箱地址尚未分配给任何用户（普通用户看不到这些地址的邮件），在下方每行选择所属用户即可立即生效。`
+      : "";
     $("address-list").innerHTML = addresses.map((a) => `
       <div class="simple-row address-row" data-id="${escapeText(a.id)}">
         ${avatarHtml(a.display_name || a.address)}
         <div class="row-main">
           <span class="row-title"><b>${escapeText(a.address)}</b>
             <span class="pill ${a.enabled ? "ok" : ""}">${a.enabled ? "启用" : "停用"}</span>
+            ${isAdmin() && !a.owner_user_id ? '<span class="pill unassigned">未分配</span>' : ""}
             <span class="pill ${a.routing_status === "synced" ? "ok" : a.routing_status === "error" ? "err" : "warn"}">${escapeText(routingLabel(a))}</span>
           </span>
           <small>${[a.display_name, isAdmin() ? `所属：${a.owner_username || "未分配"}` : "",
@@ -235,6 +262,14 @@
     $("address-list").querySelectorAll(".address-row").forEach((row) => {
       const id = row.dataset.id;
       const address = addresses.find((a) => a.id === id);
+      const ownerSelect = row.querySelector('[data-field="owner"]');
+      if (ownerSelect) ownerSelect.addEventListener("change", async () => {
+        ownerSelect.disabled = true;
+        try {
+          await assignAddress(id, ownerSelect.value || null);
+          notify(ownerSelect.value ? "已分配，立即生效" : "已设为未分配");
+        } catch (e) { notify(e.message); await loadAddresses(); }
+      });
       row.querySelectorAll("[data-action]").forEach((button) => {
         button.addEventListener("click", async () => {
           try {
@@ -260,6 +295,7 @@
               notify(result.warning || "地址已删除");
             }
             await loadAddresses();
+            if (isAdmin()) await loadUsers();
           } catch (e) { notify(e.message); }
         });
       });
@@ -273,15 +309,19 @@
     users = data.users;
     $("address-owner").innerHTML = '<option value="">未分配</option>' + users.map((u) =>
       `<option value="${escapeText(u.id)}">${escapeText(u.username)}${u.role === "admin" ? "（管理员）" : ""}</option>`).join("");
-    $("user-list").innerHTML = users.map((u) => `
-      <div class="simple-row" data-id="${escapeText(u.id)}">
+    renderUserBindOptions();
+    $("user-list").innerHTML = users.map((u) => {
+      const mine = addresses.filter((a) => a.owner_user_id === u.id);
+      const candidates = addresses.filter((a) => a.owner_user_id !== u.id);
+      return `
+      <div class="simple-row" data-id="${escapeText(u.id)}" style="flex-wrap:wrap">
         ${avatarHtml(u.display_name || u.username)}
         <div class="row-main">
           <span class="row-title"><b>${escapeText(u.display_name || u.username)}</b>
             <span class="pill ${u.role === "admin" ? "accent" : ""}">${u.role === "admin" ? "管理员" : "普通用户"}</span>
             <span class="pill ${u.enabled ? "ok" : "err"}">${u.enabled ? "启用" : "停用"}</span>
           </span>
-          <small>@${escapeText(u.username)} · ${u.address_count} 个邮箱地址 · 创建于 ${escapeText(fmtDate(u.created_at))}</small>
+          <small>@${escapeText(u.username)} · ${mine.length} 个邮箱地址 · 创建于 ${escapeText(fmtDate(u.created_at))}</small>
         </div>
         <div class="row-actions">
           <button class="secondary" data-action="reset">重置密码</button>
@@ -289,15 +329,45 @@
           <button class="secondary" data-action="role">${u.role === "admin" ? "降为普通用户" : "升为管理员"}</button>
           <button class="danger" data-action="delete">删除</button>
         </div>
-      </div>`).join("") || '<div class="empty">暂无用户</div>';
+        <div class="user-bind">
+          <div class="addr-chips">
+            ${mine.length ? mine.map((a) => `<span class="addr-chip">${escapeText(a.address)}<button type="button" data-unbind="${escapeText(a.id)}" title="解绑（设为未分配）" aria-label="解绑 ${escapeText(a.address)}">×</button></span>`).join("")
+              : '<span class="addr-none">尚未绑定邮箱地址，该用户登录后看不到任何邮件</span>'}
+          </div>
+          <div class="user-assign">
+            <select data-field="assign" aria-label="为 ${escapeText(u.username)} 分配邮箱">
+              <option value="">选择要分配的邮箱…</option>
+              ${candidates.map((a) => `<option value="${escapeText(a.id)}">${escapeText(a.address)}${a.owner_user_id ? `（当前：${escapeText(a.owner_username || "其他用户")}）` : "（未分配）"}</option>`).join("")}
+            </select>
+            <button type="button" class="secondary" data-action="assign">分配邮箱</button>
+          </div>
+        </div>
+      </div>`;
+    }).join("") || '<div class="empty">暂无用户</div>';
 
     $("user-list").querySelectorAll(".simple-row").forEach((row) => {
       const id = row.dataset.id;
       const user = users.find((u) => u.id === id);
+      row.querySelectorAll("[data-unbind]").forEach((button) => {
+        button.addEventListener("click", async () => {
+          const addr = addresses.find((a) => a.id === button.dataset.unbind);
+          if (!confirm(`解绑 ${addr ? addr.address : "该邮箱"}？解绑后变为未分配，${user.username} 将看不到它的邮件。`)) return;
+          try { await assignAddress(button.dataset.unbind, null); notify("已解绑，邮箱变为未分配"); }
+          catch (e) { notify(e.message); }
+        });
+      });
       row.querySelectorAll("[data-action]").forEach((button) => {
         button.addEventListener("click", async () => {
           try {
-            if (button.dataset.action === "reset") {
+            if (button.dataset.action === "assign") {
+              const select = row.querySelector('[data-field="assign"]');
+              const addr = addresses.find((a) => a.id === select.value);
+              if (!addr) { notify("请先选择要分配的邮箱"); return; }
+              if (addr.owner_user_id && !confirm(`${addr.address} 当前属于 ${addr.owner_username || "其他用户"}，转移给 ${user.username}？原用户将看不到它的邮件。`)) return;
+              await assignAddress(addr.id, user.id);
+              notify(`已把 ${addr.address} 分配给 ${user.username}`);
+              return;
+            } else if (button.dataset.action === "reset") {
               const password = prompt(`为 ${user.username} 设置新密码（至少 8 位）：`);
               if (!password) return;
               await api(`/api/users/${id}`, { method: "PATCH", body: JSON.stringify({ password }) });
@@ -706,7 +776,7 @@
       addresses: "邮箱地址", users: "用户账户", rules: "处理规则", settings: "设置"
     })[view];
     if (view === "addresses") loadAddresses().catch((e) => notify(e.message));
-    if (view === "users") loadUsers().then(loadAddresses).catch((e) => notify(e.message));
+    if (view === "users") loadAddresses().then(loadUsers).catch((e) => notify(e.message));
     if (view === "sent") loadSent().catch((e) => notify(e.message));
     if (view === "rules") loadRules().catch((e) => notify(e.message));
     if (view === "settings") renderSettings().catch((e) => notify(e.message));
@@ -1105,8 +1175,11 @@
 
   $("user-form").addEventListener("submit", async (event) => {
     event.preventDefault();
+    const bindExistingId = $("user-bind-address").value;
+    const bindNewAddress = $("user-bind-new").value.trim();
+    let createdUser = null;
     try {
-      await api("/api/users", {
+      const result = await api("/api/users", {
         method: "POST",
         body: JSON.stringify({
           username: $("user-username").value.trim(),
@@ -1115,10 +1188,33 @@
           role: $("user-role").value
         })
       });
-      $("user-form").reset();
-      await loadUsers(); await loadAddresses();
-      notify("账户已创建");
-    } catch (e) { notify(e.message); }
+      createdUser = result.user;
+    } catch (e) { notify(e.message); return; }
+    // Account exists from here on; binding failures must not look like success.
+    let bindError = "";
+    let boundLabel = "";
+    try {
+      if (bindNewAddress) {
+        await api("/api/addresses", {
+          method: "POST",
+          body: JSON.stringify({ address: bindNewAddress, ownerUserId: createdUser.id })
+        });
+        boundLabel = bindNewAddress;
+      } else if (bindExistingId) {
+        const addr = addresses.find((a) => a.id === bindExistingId);
+        await api(`/api/addresses/${encodeURIComponent(bindExistingId)}`, {
+          method: "PATCH", body: JSON.stringify({ ownerUserId: createdUser.id })
+        });
+        boundLabel = addr ? addr.address : "";
+      }
+    } catch (e) { bindError = e.message; }
+    $("user-form").reset();
+    await loadAddresses(); await loadUsers();
+    if (bindError) {
+      notify(`账户 ${createdUser.username} 已创建，但绑定邮箱失败：${bindError}。请在下方用户行重新分配。`);
+    } else {
+      notify(boundLabel ? `账户已创建，并已绑定邮箱 ${boundLabel}` : "账户已创建");
+    }
   });
 
   $("rule-form").addEventListener("submit", async (event) => {
