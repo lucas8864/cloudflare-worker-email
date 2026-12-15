@@ -149,7 +149,7 @@ async function getPrincipal(request, env) {
       kind: "admin-token",
       userId: null,
       username: "admin",
-      displayName: "\u7BA1\u7406\u5458 (ADMIN_TOKEN)",
+      displayName: "管理员（令牌）",
       role: "admin"
     };
   }
@@ -163,7 +163,7 @@ async function getPrincipal(request, env) {
       kind: "admin-token",
       userId: null,
       username: "admin",
-      displayName: "\u7BA1\u7406\u5458 (ADMIN_TOKEN)",
+      displayName: "管理员（令牌）",
       role: "admin"
     };
   }
@@ -198,7 +198,7 @@ function publicUser(user) {
 }
 
 // src/cloudflare.ts
-var MANUAL_MESSAGE = "\u672A\u914D\u7F6E CF_API_TOKEN / CF_ZONE_ID\uFF1A\u5730\u5740\u5DF2\u4FDD\u5B58\u5728\u672C\u5730\uFF0C\u8BF7\u5728 Cloudflare Email Routing \u4E2D\u624B\u52A8\u521B\u5EFA Send to a Worker \u89C4\u5219\u3002";
+var MANUAL_MESSAGE = "未配置 CF_API_TOKEN / CF_ZONE_ID：地址已保存在本地，请在 Cloudflare Email Routing 中手动创建 Send to a Worker 规则。";
 function configured(env) {
   return Boolean(env.CF_API_TOKEN && env.CF_ZONE_ID);
 }
@@ -310,24 +310,24 @@ var BACKGROUNDS = ["solid", "gradient", "glow"];
 var EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 var HEX_RE = /^#[0-9a-f]{6}$/i;
 var str = (max, allowEmpty = false) => (value) => {
-  if (typeof value !== "string") return { ok: false, error: "\u5FC5\u987B\u662F\u6587\u672C" };
+  if (typeof value !== "string") return { ok: false, error: "必须是文本" };
   const v = value.trim();
-  if (!allowEmpty && !v) return { ok: false, error: "\u4E0D\u80FD\u4E3A\u7A7A" };
-  if (v.length > max) return { ok: false, error: `\u6700\u957F ${max} \u4E2A\u5B57\u7B26` };
+  if (!allowEmpty && !v) return { ok: false, error: "不能为空" };
+  if (v.length > max) return { ok: false, error: `最长 ${max} 个字符` };
   return { ok: true, value: v };
 };
 var int = (min, max) => (value) => {
   const v = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
   if (!Number.isInteger(v) || v < min || v > max) {
-    return { ok: false, error: `\u5FC5\u987B\u662F ${min}-${max} \u7684\u6574\u6570` };
+    return { ok: false, error: `必须是 ${min}-${max} 的整数` };
   }
   return { ok: true, value: v };
 };
-var oneOf = (options) => (value) => typeof value === "string" && options.includes(value) ? { ok: true, value } : { ok: false, error: `\u5FC5\u987B\u662F ${options.join(" / ")} \u4E4B\u4E00` };
+var oneOf = (options) => (value) => typeof value === "string" && options.includes(value) ? { ok: true, value } : { ok: false, error: `必须是 ${options.join(" / ")} 之一` };
 var SETTING_VALIDATORS = {
   site_title: str(60),
   default_theme: oneOf(THEMES),
-  default_accent: (value) => typeof value === "string" && HEX_RE.test(value.trim()) ? { ok: true, value: value.trim().toLowerCase() } : { ok: false, error: "\u5FC5\u987B\u662F #rrggbb \u989C\u8272" },
+  default_accent: (value) => typeof value === "string" && HEX_RE.test(value.trim()) ? { ok: true, value: value.trim().toLowerCase() } : { ok: false, error: "必须是 #rrggbb 颜色" },
   default_background: oneOf(BACKGROUNDS),
   announcement: str(300, true),
   send_max_recipients: int(1, 200),
@@ -335,13 +335,13 @@ var SETTING_VALIDATORS = {
   send_user_daily: int(1, 1e4),
   send_from_hourly: int(1, 1e3),
   send_from_daily: int(1, 1e4),
-  auto_register_enabled: (value) => typeof value === "boolean" ? { ok: true, value } : { ok: false, error: "\u5FC5\u987B\u662F\u5E03\u5C14\u503C" },
+  auto_register_enabled: (value) => typeof value === "boolean" ? { ok: true, value } : { ok: false, error: "必须是布尔值" },
   auto_register_daily_cap: int(0, 1e4),
   unknown_recipient_daily_cap: int(0, 1e5),
   default_forward_address: (value) => {
-    if (typeof value !== "string") return { ok: false, error: "\u5FC5\u987B\u662F\u6587\u672C" };
+    if (typeof value !== "string") return { ok: false, error: "必须是文本" };
     const v = value.trim().toLowerCase();
-    if (v && !EMAIL_RE.test(v)) return { ok: false, error: "\u90AE\u7BB1\u5730\u5740\u4E0D\u6B63\u786E" };
+    if (v && !EMAIL_RE.test(v)) return { ok: false, error: "邮箱地址不正确" };
     return { ok: true, value: v };
   }
 };
@@ -375,7 +375,7 @@ async function saveSettings(env, patch) {
   const entries = [];
   for (const [key, value] of Object.entries(patch)) {
     const validator = SETTING_VALIDATORS[key];
-    if (!validator) return { error: `\u672A\u77E5\u914D\u7F6E\u9879\uFF1A${key}` };
+    if (!validator) return { error: `未知配置项：${key}` };
     const result = validator(value);
     if (!result.ok) return { error: `${key} ${result.error}` };
     entries.push([key, result.value]);
@@ -535,17 +535,17 @@ async function checkSendRateLimit(env, principal, fromAddress, limits) {
   };
   if (principal.userId) {
     if (await count("user_id = ?", principal.userId, hourAgo) >= limits.send_user_hourly) {
-      return `\u53D1\u9001\u8FC7\u4E8E\u9891\u7E41\uFF1A\u6BCF\u5C0F\u65F6\u6700\u591A\u53D1\u9001 ${limits.send_user_hourly} \u5C01\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5`;
+      return `发送过于频繁：每小时最多发送 ${limits.send_user_hourly} 封，请稍后再试`;
     }
     if (await count("user_id = ?", principal.userId, dayAgo) >= limits.send_user_daily) {
-      return `\u5DF2\u8FBE\u6BCF\u65E5\u53D1\u9001\u4E0A\u9650\uFF08${limits.send_user_daily} \u5C01\uFF09\uFF0C\u8BF7\u660E\u5929\u518D\u8BD5`;
+      return `已达每日发送上限（${limits.send_user_daily} 封），请明天再试`;
     }
   }
   if (await count("lower(from_address) = lower(?)", fromAddress, hourAgo) >= limits.send_from_hourly) {
-    return `\u8BE5\u53D1\u4EF6\u5730\u5740\u53D1\u9001\u8FC7\u4E8E\u9891\u7E41\uFF1A\u6BCF\u5C0F\u65F6\u6700\u591A\u53D1\u9001 ${limits.send_from_hourly} \u5C01\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5`;
+    return `该发件地址发送过于频繁：每小时最多发送 ${limits.send_from_hourly} 封，请稍后再试`;
   }
   if (await count("lower(from_address) = lower(?)", fromAddress, dayAgo) >= limits.send_from_daily) {
-    return `\u8BE5\u53D1\u4EF6\u5730\u5740\u5DF2\u8FBE\u6BCF\u65E5\u53D1\u9001\u4E0A\u9650\uFF08${limits.send_from_daily} \u5C01\uFF09\uFF0C\u8BF7\u660E\u5929\u518D\u8BD5`;
+    return `该发件地址已达每日发送上限（${limits.send_from_daily} 封），请明天再试`;
   }
   return null;
 }
@@ -577,7 +577,7 @@ async function handleApi(request, env, ctx) {
     for (const key of PUBLIC_SETTING_KEYS) pub[key] = all[key];
     return json({ settings: pub });
   }
-  if (csrfBlocked(request)) return json({ error: "\u8DE8\u7AD9\u8BF7\u6C42\u5DF2\u88AB\u62D2\u7EDD" }, 403);
+  if (csrfBlocked(request)) return json({ error: "跨站请求已被拒绝" }, 403);
   try {
     if (path === "/api/auth/me" && request.method === "GET") {
       const principal2 = await getPrincipal(request, env);
@@ -598,21 +598,21 @@ async function handleApi(request, env, ctx) {
       });
     }
     if (path === "/api/auth/bootstrap" && request.method === "POST") {
-      if (isAuthRateLimited(request)) return json({ error: "\u5C1D\u8BD5\u6B21\u6570\u8FC7\u591A\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5" }, 429);
+      if (isAuthRateLimited(request)) return json({ error: "尝试次数过多，请稍后再试" }, 429);
       if (!await bootstrapRequired(env)) {
-        return json({ error: "\u7BA1\u7406\u5458\u8D26\u6237\u5DF2\u521B\u5EFA\uFF0C\u4E0D\u80FD\u91CD\u590D\u521D\u59CB\u5316" }, 409);
+        return json({ error: "管理员账户已创建，不能重复初始化" }, 409);
       }
       const body = await request.json();
       if (!body.adminToken || !env.ADMIN_TOKEN || !await timingSafeEqual(body.adminToken, env.ADMIN_TOKEN)) {
         recordFailedAuth(request);
-        return json({ error: "ADMIN_TOKEN \u4E0D\u6B63\u786E" }, 401);
+        return json({ error: "管理员令牌不正确" }, 401);
       }
       const username = (body.username || "").trim();
       if (!validateUsername(username)) {
-        return json({ error: "\u7528\u6237\u540D\u9700\u4E3A 3-32 \u4F4D\u5B57\u6BCD\u3001\u6570\u5B57\u3001_ . -" }, 400);
+        return json({ error: "用户名需为 3-32 位字母、数字、_ . -" }, 400);
       }
       if (!body.password || !validatePassword(body.password)) {
-        return json({ error: "\u5BC6\u7801\u81F3\u5C11 8 \u4F4D" }, 400);
+        return json({ error: "密码至少 8 位" }, 400);
       }
       const { hash, salt } = await hashPassword(body.password);
       const id = getId();
@@ -629,24 +629,24 @@ async function handleApi(request, env, ctx) {
       }, 201), cookie);
     }
     if (path === "/api/auth/login" && request.method === "POST") {
-      if (isAuthRateLimited(request)) return json({ error: "\u5C1D\u8BD5\u6B21\u6570\u8FC7\u591A\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5" }, 429);
+      if (isAuthRateLimited(request)) return json({ error: "尝试次数过多，请稍后再试" }, 429);
       const body = await request.json();
       const user = await env.DB.prepare(
         "SELECT * FROM users WHERE username = ? COLLATE NOCASE"
       ).bind((body.username || "").trim()).first();
       if (!user || !user.enabled || !body.password || !await verifyPassword(user, body.password)) {
         recordFailedAuth(request);
-        return json({ error: "\u7528\u6237\u540D\u6216\u5BC6\u7801\u4E0D\u6B63\u786E" }, 401);
+        return json({ error: "用户名或密码不正确" }, 401);
       }
       const cookie = await createSession(request, env, user.id);
       return withCookie(json({ ok: true, user: publicUser(user) }), cookie);
     }
     if (path === "/api/auth/admin-token" && request.method === "POST") {
-      if (isAuthRateLimited(request)) return json({ error: "\u5C1D\u8BD5\u6B21\u6570\u8FC7\u591A\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5" }, 429);
+      if (isAuthRateLimited(request)) return json({ error: "尝试次数过多，请稍后再试" }, 429);
       const body = await request.json();
       if (!body.adminToken || !env.ADMIN_TOKEN || !await timingSafeEqual(body.adminToken, env.ADMIN_TOKEN)) {
         recordFailedAuth(request);
-        return json({ error: "ADMIN_TOKEN \u4E0D\u6B63\u786E" }, 401);
+        return json({ error: "管理员令牌不正确" }, 401);
       }
       const cookie = await createAdminSession(request, env);
       return withCookie(json({ ok: true }), cookie);
@@ -657,12 +657,12 @@ async function handleApi(request, env, ctx) {
     }
     const principal = await getPrincipal(request, env);
     if (!principal) {
-      if (isAuthRateLimited(request)) return json({ error: "\u5C1D\u8BD5\u6B21\u6570\u8FC7\u591A\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5" }, 429);
+      if (isAuthRateLimited(request)) return json({ error: "尝试次数过多，请稍后再试" }, 429);
       recordFailedAuth(request);
       return json({ error: "Unauthorized" }, 401);
     }
     const isAdmin = principal.role === "admin";
-    const requireAdmin = () => isAdmin ? null : json({ error: "\u9700\u8981\u7BA1\u7406\u5458\u6743\u9650" }, 403);
+    const requireAdmin = () => isAdmin ? null : json({ error: "需要管理员权限" }, 403);
     if (path === "/api/settings" && request.method === "GET") {
       const denied = requireAdmin();
       if (denied) return denied;
@@ -673,7 +673,7 @@ async function handleApi(request, env, ctx) {
       if (denied) return denied;
       const body = await request.json();
       if (!body.settings || typeof body.settings !== "object") {
-        return json({ error: "\u8BF7\u6C42\u683C\u5F0F\u4E0D\u6B63\u786E" }, 400);
+        return json({ error: "请求格式不正确" }, 400);
       }
       const result = await saveSettings(env, body.settings);
       if ("error" in result) return json({ error: result.error }, 400);
@@ -692,7 +692,7 @@ async function handleApi(request, env, ctx) {
       if (denied) return denied;
       const body = await request.json();
       const address = normalizeEmail(body.address);
-      if (!EMAIL_RE2.test(address)) return json({ error: "\u90AE\u7BB1\u5730\u5740\u683C\u5F0F\u4E0D\u6B63\u786E" }, 400);
+      if (!EMAIL_RE2.test(address)) return json({ error: "邮箱地址格式不正确" }, 400);
       await env.DB.prepare(
         `INSERT INTO rejected_addresses (id, address, reason, created_at) VALUES (?, ?, ?, ?)
          ON CONFLICT(address) DO UPDATE SET reason = excluded.reason`
@@ -729,13 +729,13 @@ async function handleApi(request, env, ctx) {
       if (denied) return denied;
       const body = await request.json();
       const username = (body.username || "").trim();
-      if (!validateUsername(username)) return json({ error: "\u7528\u6237\u540D\u9700\u4E3A 3-32 \u4F4D\u5B57\u6BCD\u3001\u6570\u5B57\u3001_ . -" }, 400);
-      if (!body.password || !validatePassword(body.password)) return json({ error: "\u5BC6\u7801\u81F3\u5C11 8 \u4F4D" }, 400);
+      if (!validateUsername(username)) return json({ error: "用户名需为 3-32 位字母、数字、_ . -" }, 400);
+      if (!body.password || !validatePassword(body.password)) return json({ error: "密码至少 8 位" }, 400);
       const role = body.role === "admin" ? "admin" : "user";
       const existing = await env.DB.prepare(
         "SELECT id FROM users WHERE username = ? COLLATE NOCASE"
       ).bind(username).first();
-      if (existing) return json({ error: "\u7528\u6237\u540D\u5DF2\u5B58\u5728" }, 409);
+      if (existing) return json({ error: "用户名已存在" }, 409);
       const { hash, salt } = await hashPassword(body.password);
       const id = getId();
       const now = (/* @__PURE__ */ new Date()).toISOString();
@@ -752,7 +752,7 @@ async function handleApi(request, env, ctx) {
       const denied = requireAdmin();
       if (denied) return denied;
       const target = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(userMatch[1]).first();
-      if (!target) return json({ error: "\u7528\u6237\u4E0D\u5B58\u5728" }, 404);
+      if (!target) return json({ error: "用户不存在" }, 404);
       const body = await request.json();
       const role = body.role === "admin" || body.role === "user" ? body.role : target.role;
       const enabled = typeof body.enabled === "boolean" ? body.enabled ? 1 : 0 : target.enabled;
@@ -760,12 +760,12 @@ async function handleApi(request, env, ctx) {
         const admins = await env.DB.prepare(
           "SELECT COUNT(*) AS count FROM users WHERE role = 'admin' AND enabled = 1"
         ).first();
-        if ((admins?.count || 0) <= 1) return json({ error: "\u4E0D\u80FD\u505C\u7528\u6216\u964D\u7EA7\u6700\u540E\u4E00\u4E2A\u7BA1\u7406\u5458" }, 400);
+        if ((admins?.count || 0) <= 1) return json({ error: "不能停用或降级最后一个管理员" }, 400);
       }
       let hash = target.password_hash;
       let salt = target.password_salt;
       if (body.password) {
-        if (!validatePassword(body.password)) return json({ error: "\u5BC6\u7801\u81F3\u5C11 8 \u4F4D" }, 400);
+        if (!validatePassword(body.password)) return json({ error: "密码至少 8 位" }, 400);
         ({ hash, salt } = await hashPassword(body.password));
         await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(target.id).run();
       }
@@ -792,13 +792,13 @@ async function handleApi(request, env, ctx) {
       const denied = requireAdmin();
       if (denied) return denied;
       const target = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(userMatch[1]).first();
-      if (!target) return json({ error: "\u7528\u6237\u4E0D\u5B58\u5728" }, 404);
-      if (principal.userId === target.id) return json({ error: "\u4E0D\u80FD\u5220\u9664\u5F53\u524D\u767B\u5F55\u8D26\u6237" }, 400);
+      if (!target) return json({ error: "用户不存在" }, 404);
+      if (principal.userId === target.id) return json({ error: "不能删除当前登录账户" }, 400);
       if (target.role === "admin") {
         const admins = await env.DB.prepare(
           "SELECT COUNT(*) AS count FROM users WHERE role = 'admin' AND enabled = 1"
         ).first();
-        if ((admins?.count || 0) <= 1) return json({ error: "\u4E0D\u80FD\u5220\u9664\u6700\u540E\u4E00\u4E2A\u7BA1\u7406\u5458" }, 400);
+        if ((admins?.count || 0) <= 1) return json({ error: "不能删除最后一个管理员" }, 400);
       }
       await env.DB.batch([
         env.DB.prepare("UPDATE email_addresses SET owner_user_id = NULL WHERE owner_user_id = ?").bind(target.id),
@@ -818,18 +818,18 @@ async function handleApi(request, env, ctx) {
       if (denied) return denied;
       const body = await request.json();
       const address = normalizeEmail(body.address);
-      if (!EMAIL_RE2.test(address)) return json({ error: "\u90AE\u7BB1\u5730\u5740\u683C\u5F0F\u4E0D\u6B63\u786E" }, 400);
+      if (!EMAIL_RE2.test(address)) return json({ error: "邮箱地址格式不正确" }, 400);
       const forwardTo = body.forwardTo ? normalizeEmail(body.forwardTo) : null;
-      if (forwardTo && !EMAIL_RE2.test(forwardTo)) return json({ error: "\u8F6C\u53D1\u5730\u5740\u683C\u5F0F\u4E0D\u6B63\u786E" }, 400);
-      if (forwardTo === address) return json({ error: "\u4E0D\u80FD\u8F6C\u53D1\u7ED9\u81EA\u5DF1" }, 400);
+      if (forwardTo && !EMAIL_RE2.test(forwardTo)) return json({ error: "转发地址格式不正确" }, 400);
+      if (forwardTo === address) return json({ error: "不能转发给自己" }, 400);
       if (body.ownerUserId) {
         const owner = await env.DB.prepare("SELECT id FROM users WHERE id = ?").bind(body.ownerUserId).first();
-        if (!owner) return json({ error: "\u6240\u5C5E\u7528\u6237\u4E0D\u5B58\u5728" }, 400);
+        if (!owner) return json({ error: "所属用户不存在" }, 400);
       }
       const existing = await env.DB.prepare(
         "SELECT id FROM email_addresses WHERE lower(address) = ?"
       ).bind(address).first();
-      if (existing) return json({ error: "\u8BE5\u90AE\u7BB1\u5730\u5740\u5DF2\u5B58\u5728" }, 409);
+      if (existing) return json({ error: "该邮箱地址已存在" }, 409);
       const id = getId();
       const now = (/* @__PURE__ */ new Date()).toISOString();
       await env.DB.prepare(
@@ -860,15 +860,15 @@ async function handleApi(request, env, ctx) {
       const denied = requireAdmin();
       if (denied) return denied;
       const target = addressId ? await getAddress(env, addressId) : null;
-      if (!target) return json({ error: "\u90AE\u7BB1\u5730\u5740\u4E0D\u5B58\u5728" }, 404);
+      if (!target) return json({ error: "邮箱地址不存在" }, 404);
       const body = await request.json();
       const forwardTo = body.forwardTo !== void 0 ? body.forwardTo ? normalizeEmail(body.forwardTo) : null : target.forward_to;
-      if (forwardTo && !EMAIL_RE2.test(forwardTo)) return json({ error: "\u8F6C\u53D1\u5730\u5740\u683C\u5F0F\u4E0D\u6B63\u786E" }, 400);
-      if (forwardTo === target.address.toLowerCase()) return json({ error: "\u4E0D\u80FD\u8F6C\u53D1\u7ED9\u81EA\u5DF1" }, 400);
+      if (forwardTo && !EMAIL_RE2.test(forwardTo)) return json({ error: "转发地址格式不正确" }, 400);
+      if (forwardTo === target.address.toLowerCase()) return json({ error: "不能转发给自己" }, 400);
       const ownerUserId = body.ownerUserId !== void 0 ? body.ownerUserId : target.owner_user_id;
       if (ownerUserId) {
         const owner = await env.DB.prepare("SELECT id FROM users WHERE id = ?").bind(ownerUserId).first();
-        if (!owner) return json({ error: "\u6240\u5C5E\u7528\u6237\u4E0D\u5B58\u5728" }, 400);
+        if (!owner) return json({ error: "所属用户不存在" }, 400);
       }
       const enabled = typeof body.enabled === "boolean" ? body.enabled ? 1 : 0 : target.enabled;
       await env.DB.prepare(
@@ -892,11 +892,11 @@ async function handleApi(request, env, ctx) {
       const denied = requireAdmin();
       if (denied) return denied;
       const target = addressId ? await getAddress(env, addressId) : null;
-      if (!target) return json({ error: "\u90AE\u7BB1\u5730\u5740\u4E0D\u5B58\u5728" }, 404);
+      if (!target) return json({ error: "邮箱地址不存在" }, 404);
       const result = await deleteRoutingRule(env, target.address, target.routing_rule_id);
       if (result.status === "error") {
         return json({
-          error: `Cloudflare \u8DEF\u7531\u89C4\u5219\u5220\u9664\u5931\u8D25\uFF0C\u672A\u5220\u9664\u672C\u5730\u5730\u5740\uFF1A${result.error}`
+          error: `Cloudflare 路由规则删除失败，未删除本地地址：${result.error}`
         }, 502);
       }
       await env.DB.prepare("DELETE FROM email_addresses WHERE id = ?").bind(target.id).run();
@@ -907,7 +907,7 @@ async function handleApi(request, env, ctx) {
         ).bind(
           getId(),
           target.address.toLowerCase(),
-          "\u5220\u9664\u5730\u5740\u65F6\u52A0\u5165\u62D2\u6536\u540D\u5355",
+          "删除地址时加入拒收名单",
           (/* @__PURE__ */ new Date()).toISOString()
         ).run().catch(() => {
         });
@@ -916,7 +916,7 @@ async function handleApi(request, env, ctx) {
       return json({
         ok: true,
         routingStatus: result.status,
-        warning: result.status === "manual" ? "\u672C\u5730\u5730\u5740\u5DF2\u5220\u9664\uFF1B\u5982\u66FE\u624B\u52A8\u521B\u5EFA Email Routing \u89C4\u5219\uFF0C\u8BF7\u5728 Cloudflare \u4E2D\u4E00\u5E76\u5220\u9664\u3002" : null
+        warning: result.status === "manual" ? "本地地址已删除；如曾手动创建 Email Routing 规则，请在 Cloudflare 中一并删除。" : null
       });
     }
     if (path === "/api/stats" && request.method === "GET") {
@@ -1009,10 +1009,10 @@ async function handleApi(request, env, ctx) {
           "SELECT owner_user_id FROM email_addresses WHERE lower(address) = ?"
         ).bind(target).first() : null;
         if (!row || principal.role !== "admin" && row.owner_user_id !== principal.userId) {
-          return json({ error: "\u76EE\u6807\u5730\u5740\u4E0D\u5B58\u5728\u6216\u65E0\u6743\u8F6C\u79FB\u5230\u8BE5\u5730\u5740" }, 400);
+          return json({ error: "目标地址不存在或无权转移到该地址" }, 400);
         }
       }
-      let done = 0, skipped = 0;
+      let done = 0, skipped = 0, conflicts = 0;
       for (const id of ids) {
         const email = await env.DB.prepare(
           "SELECT id, envelope_to, subject, raw_key, status FROM emails WHERE id = ?"
@@ -1040,7 +1040,16 @@ async function handleApi(request, env, ctx) {
             "UPDATE emails SET status = 'read', deleted_at = NULL WHERE id = ?"
           ).bind(id).run();
         } else if (action === "move") {
-          await env.DB.prepare("UPDATE emails SET envelope_to = ? WHERE id = ?").bind(target, id).run();
+          try {
+            await env.DB.prepare("UPDATE emails SET envelope_to = ? WHERE id = ?").bind(target, id).run();
+          } catch (error) {
+            if (String(error).includes("UNIQUE constraint")) {
+              conflicts++;
+              skipped++;
+              continue;
+            }
+            throw error;
+          }
         } else {
           await env.DB.prepare("UPDATE emails SET status = ? WHERE id = ?").bind(action, id).run();
         }
@@ -1050,9 +1059,9 @@ async function handleApi(request, env, ctx) {
         env.DB,
         `email.batch.${action}`,
         null,
-        `done=${done} skipped=${skipped}${action === "move" ? ` target=${target}` : ""}`
+        `done=${done} skipped=${skipped} conflicts=${conflicts}${action === "move" ? ` target=${target}` : ""}`
       );
-      return json({ ok: true, done, skipped });
+      return json({ ok: true, done, skipped, conflicts });
     }
     const detailMatch = path.match(/^\/api\/emails\/([0-9a-f-]+)$/i);
     if (detailMatch && request.method === "GET") {
@@ -1071,7 +1080,7 @@ async function handleApi(request, env, ctx) {
       if (!email || !await canAccessEmail(env, principal, email.envelope_to)) {
         return json({ error: "Not found" }, 404);
       }
-      if (email.status !== "trashed") return json({ error: "\u90AE\u4EF6\u4E0D\u5728\u56DE\u6536\u7AD9" }, 400);
+      if (email.status !== "trashed") return json({ error: "邮件不在回收站" }, 400);
       await env.DB.prepare(
         "UPDATE emails SET status = 'read', deleted_at = NULL WHERE id = ?"
       ).bind(restoreMatch[1]).run();
@@ -1155,24 +1164,24 @@ async function handleApi(request, env, ctx) {
       const subject = (body.subject || "").trim().slice(0, 500);
       const text = (body.text || "").slice(0, 2e5);
       const html = (body.html || "").slice(0, 2e5);
-      if (!EMAIL_RE2.test(fromAddress)) return json({ error: "\u53D1\u4EF6\u5730\u5740\u4E0D\u6B63\u786E" }, 400);
+      if (!EMAIL_RE2.test(fromAddress)) return json({ error: "发件地址不正确" }, 400);
       if (!to.length || to.some((addr) => !EMAIL_RE2.test(addr))) {
-        return json({ error: "\u6536\u4EF6\u4EBA\u5730\u5740\u4E0D\u6B63\u786E" }, 400);
+        return json({ error: "收件人地址不正确" }, 400);
       }
-      if (cc.some((addr) => !EMAIL_RE2.test(addr))) return json({ error: "\u6284\u9001\u5730\u5740\u4E0D\u6B63\u786E" }, 400);
+      if (cc.some((addr) => !EMAIL_RE2.test(addr))) return json({ error: "抄送地址不正确" }, 400);
       const settings = await getSettings(env);
       if (to.length + cc.length > settings.send_max_recipients) {
-        return json({ error: `\u6536\u4EF6\u4EBA\u8FC7\u591A\uFF1A\u6BCF\u5C01\u90AE\u4EF6\u6700\u591A ${settings.send_max_recipients} \u4E2A\u6536\u4EF6\u4EBA\uFF08To+Cc\uFF09` }, 429);
+        return json({ error: `收件人过多：每封邮件最多 ${settings.send_max_recipients} 个收件人（To+Cc）` }, 429);
       }
-      if (!subject) return json({ error: "\u4E3B\u9898\u4E0D\u80FD\u4E3A\u7A7A" }, 400);
-      if (!text && !html) return json({ error: "\u6B63\u6587\u4E0D\u80FD\u4E3A\u7A7A" }, 400);
+      if (!subject) return json({ error: "主题不能为空" }, 400);
+      if (!text && !html) return json({ error: "正文不能为空" }, 400);
       const fromRow = await env.DB.prepare(
         `${ADDRESS_SELECT} WHERE lower(a.address) = ?`
       ).bind(fromAddress).first();
-      if (!fromRow) return json({ error: "\u53D1\u4EF6\u5730\u5740\u672A\u767B\u8BB0\uFF0C\u8BF7\u5148\u5728\u90AE\u7BB1\u5730\u5740\u4E2D\u521B\u5EFA" }, 400);
-      if (!fromRow.enabled) return json({ error: "\u53D1\u4EF6\u5730\u5740\u5DF2\u505C\u7528" }, 400);
+      if (!fromRow) return json({ error: "发件地址未登记，请先在邮箱地址中创建" }, 400);
+      if (!fromRow.enabled) return json({ error: "发件地址已停用" }, 400);
       if (!isAdmin && fromRow.owner_user_id !== principal.userId) {
-        return json({ error: "\u53EA\u80FD\u4F7F\u7528\u5206\u914D\u7ED9\u81EA\u5DF1\u7684\u90AE\u7BB1\u5730\u5740\u53D1\u4FE1" }, 403);
+        return json({ error: "只能使用分配给自己的邮箱地址发信" }, 403);
       }
       let inReplyTo = null;
       if (body.replyToEmailId) {
@@ -1180,7 +1189,7 @@ async function handleApi(request, env, ctx) {
           "SELECT message_id, envelope_to FROM emails WHERE id = ?"
         ).bind(body.replyToEmailId).first();
         if (!original || !await canAccessEmail(env, principal, original.envelope_to)) {
-          return json({ error: "\u539F\u90AE\u4EF6\u4E0D\u5B58\u5728" }, 404);
+          return json({ error: "原邮件不存在" }, 404);
         }
         inReplyTo = original.message_id;
       }
@@ -1188,7 +1197,7 @@ async function handleApi(request, env, ctx) {
       if (rateLimited) return json({ error: rateLimited }, 429);
       if (!env.RESEND_API_KEY) {
         return json({
-          error: "\u53D1\u4FE1\u672A\u914D\u7F6E\uFF1A\u8BF7\u5148\u5728 Resend \u9A8C\u8BC1\u57DF\u540D\uFF0C\u5E76\u8FD0\u884C npx wrangler secret put RESEND_API_KEY \u8BBE\u7F6E\u5BC6\u94A5\u3002"
+          error: "发信未配置：请先在 Resend 验证域名，并运行 npx wrangler secret put RESEND_API_KEY 设置密钥。"
         }, 503);
       }
       const from = fromRow.display_name ? `${fromRow.display_name} <${fromRow.address}>` : fromRow.address;
@@ -1246,7 +1255,7 @@ async function handleApi(request, env, ctx) {
         now
       ).run();
       await writeLog(env.DB, errorMessage ? "email.send_failed" : "email.send", sentId, subject);
-      if (errorMessage) return json({ error: `\u53D1\u9001\u5931\u8D25\uFF1A${errorMessage}`, id: sentId }, 502);
+      if (errorMessage) return json({ error: `发送失败：${errorMessage}`, id: sentId }, 502);
       return json({ ok: true, id: sentId, providerId }, 201);
     }
     if (path === "/api/sent" && request.method === "GET") {

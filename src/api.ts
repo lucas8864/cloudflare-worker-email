@@ -235,7 +235,7 @@ export async function handleApi(request: Request, env: Env, ctx?: ExecutionConte
       if (!body.adminToken || !env.ADMIN_TOKEN ||
           !(await timingSafeEqual(body.adminToken, env.ADMIN_TOKEN))) {
         recordFailedAuth(request);
-        return json({ error: "ADMIN_TOKEN 不正确" }, 401);
+        return json({ error: "管理员令牌不正确" }, 401);
       }
       const username = (body.username || "").trim();
       if (!validateUsername(username)) {
@@ -280,7 +280,7 @@ export async function handleApi(request: Request, env: Env, ctx?: ExecutionConte
       if (!body.adminToken || !env.ADMIN_TOKEN ||
           !(await timingSafeEqual(body.adminToken, env.ADMIN_TOKEN))) {
         recordFailedAuth(request);
-        return json({ error: "ADMIN_TOKEN 不正确" }, 401);
+        return json({ error: "管理员令牌不正确" }, 401);
       }
       const cookie = await createAdminSession(request, env);
       return withCookie(json({ ok: true }), cookie);
@@ -661,7 +661,7 @@ export async function handleApi(request: Request, env: Env, ctx?: ExecutionConte
           return json({ error: "目标地址不存在或无权转移到该地址" }, 400);
         }
       }
-      let done = 0, skipped = 0;
+      let done = 0, skipped = 0, conflicts = 0;
       for (const id of ids) {
         const email = await env.DB.prepare(
           "SELECT id, envelope_to, subject, raw_key, status FROM emails WHERE id = ?"
@@ -682,8 +682,17 @@ export async function handleApi(request: Request, env: Env, ctx?: ExecutionConte
             "UPDATE emails SET status = 'read', deleted_at = NULL WHERE id = ?"
           ).bind(id).run();
         } else if (action === "move") {
-          await env.DB.prepare("UPDATE emails SET envelope_to = ? WHERE id = ?")
-            .bind(target, id).run();
+          try {
+            await env.DB.prepare("UPDATE emails SET envelope_to = ? WHERE id = ?")
+              .bind(target, id).run();
+          } catch (error) {
+            // Target already holds a copy with the same Message-ID:
+            // count as conflict and keep processing the rest.
+            if (String(error).includes("UNIQUE constraint")) {
+              conflicts++; skipped++; continue;
+            }
+            throw error;
+          }
         } else {
           await env.DB.prepare("UPDATE emails SET status = ? WHERE id = ?")
             .bind(action, id).run();
@@ -691,8 +700,8 @@ export async function handleApi(request: Request, env: Env, ctx?: ExecutionConte
         done++;
       }
       await writeLog(env.DB, `email.batch.${action}`, null,
-        `done=${done} skipped=${skipped}${action === "move" ? ` target=${target}` : ""}`);
-      return json({ ok: true, done, skipped });
+        `done=${done} skipped=${skipped} conflicts=${conflicts}${action === "move" ? ` target=${target}` : ""}`);
+      return json({ ok: true, done, skipped, conflicts });
     }
 
     const detailMatch = path.match(/^\/api\/emails\/([0-9a-f-]+)$/i);

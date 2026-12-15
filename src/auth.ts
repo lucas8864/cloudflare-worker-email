@@ -152,7 +152,7 @@ export async function getPrincipal(request: Request, env: Env): Promise<Principa
   if (bearer && env.ADMIN_TOKEN && await timingSafeEqual(bearer, env.ADMIN_TOKEN)) {
     return {
       kind: "admin-token", userId: null, username: "admin",
-      displayName: "管理员 (ADMIN_TOKEN)", role: "admin"
+      displayName: "管理员（令牌）", role: "admin"
     };
   }
 
@@ -164,7 +164,7 @@ export async function getPrincipal(request: Request, env: Env): Promise<Principa
   if (adminSession && new Date(adminSession.expires_at).getTime() > Date.now()) {
     return {
       kind: "admin-token", userId: null, username: "admin",
-      displayName: "管理员 (ADMIN_TOKEN)", role: "admin"
+      displayName: "管理员（令牌）", role: "admin"
     };
   }
   const row = await env.DB.prepare(

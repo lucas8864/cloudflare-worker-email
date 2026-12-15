@@ -2,6 +2,7 @@
 # Build deployable zips into dist/ (gitignored).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+bash scripts/build-bundles.sh
 rm -rf dist/pkg-worker dist/pkg-pages
 mkdir -p dist/pkg-worker dist/pkg-pages
 
