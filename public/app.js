@@ -771,6 +771,8 @@
     }
     document.querySelectorAll(".nav").forEach((el) =>
       el.classList.toggle("active", el.dataset.view === view));
+    document.querySelector(".sidebar nav").classList.remove("nav-expanded");
+    $("nav-more-toggle").setAttribute("aria-expanded", "false");
     $("page-title").textContent = ({
       inbox: "收件箱", spam: "垃圾邮件", trash: "回收站", compose: "写邮件", sent: "已发送",
       addresses: "邮箱地址", users: "用户账户", rules: "处理规则", settings: "设置"
@@ -1096,6 +1098,11 @@
   });
   document.querySelectorAll(".nav").forEach((button) =>
     button.addEventListener("click", () => switchView(button.dataset.view)));
+  $("nav-more-toggle").addEventListener("click", () => {
+    const nav = document.querySelector(".sidebar nav");
+    const open = nav.classList.toggle("nav-expanded");
+    $("nav-more-toggle").setAttribute("aria-expanded", String(open));
+  });
   $("mailbox-switcher").addEventListener("change", () => {
     selectedId = null;
     Promise.all([loadStats(), loadEmails()]).catch((e) => notify(e.message));

@@ -688,3 +688,26 @@ input[type="range"] { width:150px; accent-color:var(--accent); padding:0; border
   .addr-chip { height: 32px; }
   .addr-chip button { height: 24px; width: 24px; }
 }
+
+/* Mobile bottom nav: 4 primary items + More sheet */
+.nav-more-toggle { display: none; }
+@media (max-width: 680px) {
+  .nav-more { display: none; }
+  .nav-more-toggle { display: flex; }
+  .sidebar nav.nav-expanded {
+    position: fixed; left: 8px; right: 8px;
+    bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 55;
+    flex-direction: column; gap: 2px; padding: 8px;
+    background: var(--bg-elevated); border: 1px solid var(--border-strong);
+    border-radius: 14px; box-shadow: var(--shadow-pop);
+  }
+  .sidebar nav.nav-expanded .nav-more { display: flex; }
+  .sidebar nav.nav-expanded .nav {
+    flex: none; flex-direction: row; justify-content: flex-start;
+    min-height: 48px; padding: 0 14px; font-size: 14px; gap: 12px;
+  }
+  .sidebar nav.nav-expanded .nav-more-toggle { display: none; }
+}
+@media (max-width: 680px) {
+  .sidebar nav.nav-expanded .nav:not(.nav-more) { display: none; }
+}
