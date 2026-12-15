@@ -6,6 +6,7 @@
   let addresses = [];
   let users = [];
   let selectedId = null;
+  let mailCursor = null;
   let toastTimer;
 
   const isAdmin = () => me && me.role === "admin";
@@ -310,22 +311,8 @@
     $("stat-today").textContent = data.today;
   }
 
-  async function loadEmails() {
-    const q = $("search").value.trim();
-    const status = $("status-filter").value;
-    const params = new URLSearchParams({ limit: "60" });
-    if (q) params.set("q", q);
-    if (status) params.set("status", status);
-    if (mailbox()) params.set("mailbox", mailbox());
-    const data = await api(`/api/emails?${params}`);
-    const list = $("mail-list");
-    if (!data.emails.length) {
-      list.innerHTML = '<div class="empty">没有找到邮件</div>';
-      $("mail-detail").innerHTML = '<div class="empty detail-empty">选择一封邮件查看详情</div>';
-      selectedId = null;
-      return;
-    }
-    list.innerHTML = data.emails.map((mail) => `
+  function mailItemHtml(mail) {
+    return `
       <button class="mail-item ${selectedId === mail.id ? "selected" : ""} ${mail.status === "unread" ? "unread" : ""}" data-id="${escapeText(mail.id)}">
         ${avatarHtml(mail.header_from || mail.envelope_from)}
         <span class="mail-main">
@@ -333,11 +320,50 @@
           <span class="mail-subject">${escapeText(mail.subject || "(无主题)")}</span>
           <span class="mail-meta">${escapeText(mail.envelope_to)}</span>
         </span>
-      </button>`).join("");
-    list.querySelectorAll(".mail-item").forEach((button) => {
+      </button>`;
+  }
+
+  async function loadEmails(append = false) {
+    if (!append) mailCursor = null;
+    const q = $("search").value.trim();
+    const status = $("status-filter").value;
+    const params = new URLSearchParams({ limit: "60" });
+    if (q) params.set("q", q);
+    if (status) params.set("status", status);
+    if (mailbox()) params.set("mailbox", mailbox());
+    if (append && mailCursor) params.set("before", mailCursor);
+    const data = await api(`/api/emails?${params}`);
+    const list = $("mail-list");
+    mailCursor = data.nextCursor || null;
+    if (!append && !data.emails.length) {
+      list.innerHTML = '<div class="empty">没有找到邮件</div>';
+      $("mail-detail").innerHTML = '<div class="empty detail-empty">选择一封邮件查看详情</div>';
+      selectedId = null;
+      return;
+    }
+    const html = data.emails.map(mailItemHtml).join("");
+    if (append) {
+      const old = list.querySelector(".load-more-wrap");
+      if (old) old.remove();
+      list.insertAdjacentHTML("beforeend", html);
+    } else {
+      list.innerHTML = html;
+      if (!data.emails.some((mail) => mail.id === selectedId)) selectedId = null;
+    }
+    list.querySelectorAll(".mail-item:not([data-bound])").forEach((button) => {
+      button.dataset.bound = "1";
       button.addEventListener("click", () => openEmail(button.dataset.id).catch((e) => notify(e.message)));
     });
-    if (!data.emails.some((mail) => mail.id === selectedId)) selectedId = null;
+    if (mailCursor) {
+      list.insertAdjacentHTML("beforeend",
+        '<div class="load-more-wrap"><button type="button" class="secondary" id="load-more">加载更多</button></div>');
+      $("load-more").addEventListener("click", async (event) => {
+        event.currentTarget.disabled = true;
+        event.currentTarget.textContent = "加载中…";
+        try { await loadEmails(true); }
+        catch (e) { notify(e.message); event.currentTarget.disabled = false; event.currentTarget.textContent = "加载更多"; }
+      });
+    }
   }
 
   async function download(link) {

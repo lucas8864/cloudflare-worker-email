@@ -64,6 +64,15 @@ const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 // Sending abuse limits are admin-configurable (see settings.ts); counts are
 // taken from sent_emails so a compromised account cannot burn the Resend
 // quota or the domain's reputation. Checked before the provider call.
+/** Start of today in Asia/Shanghai (UTC+8, no DST) as an ISO string. */
+function startOfTodayShanghai(): string {
+  const shanghai = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  const midnightUtc = Date.UTC(
+    shanghai.getUTCFullYear(), shanghai.getUTCMonth(), shanghai.getUTCDate()
+  );
+  return new Date(midnightUtc - 8 * 60 * 60 * 1000).toISOString();
+}
+
 function normalizeEmail(value: unknown): string {
   return typeof value === "string" ? value.trim().toLowerCase() : "";
 }
@@ -569,7 +578,7 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
         env.DB.prepare(`SELECT COUNT(*) AS count FROM emails WHERE ${where} AND status = 'unread'`)
           .bind(...values).first<{ count: number }>(),
         env.DB.prepare(`SELECT COUNT(*) AS count FROM emails WHERE ${where} AND received_at >= ?`)
-          .bind(...values, new Date(new Date().setHours(0, 0, 0, 0)).toISOString())
+          .bind(...values, startOfTodayShanghai())
           .first<{ count: number }>()
       ]);
       return json({ total: total?.count || 0, unread: unread?.count || 0, today: today?.count || 0 });
@@ -586,7 +595,10 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
       const values: unknown[] = [...scope.values];
       if (mailbox) { clauses.push("lower(envelope_to) = ?"); values.push(mailbox); }
       if (q) {
-        clauses.push("(subject LIKE ? OR envelope_from LIKE ? OR envelope_to LIKE ? OR text_body LIKE ?)");
+        clauses.push(
+          "(subject LIKE ? ESCAPE '\\' OR envelope_from LIKE ? ESCAPE '\\' " +
+          "OR envelope_to LIKE ? ESCAPE '\\' OR text_body LIKE ? ESCAPE '\\')"
+        );
         const term = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
         values.push(term, term, term, term);
       }
@@ -594,14 +606,30 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
         clauses.push("status = ?");
         values.push(status);
       }
-      if (cursor) { clauses.push("received_at < ?"); values.push(cursor); }
+      if (cursor) {
+        const sep = cursor.indexOf("|");
+        if (sep > 0) {
+          const cursorTime = cursor.slice(0, sep);
+          const cursorId = cursor.slice(sep + 1);
+          clauses.push("(received_at < ? OR (received_at = ? AND id < ?))");
+          values.push(cursorTime, cursorTime, cursorId);
+        } else {
+          clauses.push("received_at < ?");
+          values.push(cursor);
+        }
+      }
       const result = await env.DB.prepare(
         `SELECT id, message_id, envelope_from, envelope_to, header_from, subject,
           received_at, message_date, status, processing_status, size_bytes
          FROM emails WHERE ${clauses.join(" AND ")}
-         ORDER BY received_at DESC LIMIT ?`
+         ORDER BY received_at DESC, id DESC LIMIT ?`
       ).bind(...values, limit).all();
-      return json({ emails: result.results || [] });
+      const emails = (result.results || []) as Array<{ received_at: string; id: string }>;
+      const last = emails[emails.length - 1];
+      return json({
+        emails,
+        nextCursor: emails.length === limit && last ? `${last.received_at}|${last.id}` : null
+      });
     }
 
     const detailMatch = path.match(/^\/api\/emails\/([0-9a-f-]+)$/i);
