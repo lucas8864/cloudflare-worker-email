@@ -14,7 +14,7 @@
 - **移动端**：底部导航、全屏邮件详情、30 秒自动刷新。
 - **安全**：拒收名单（SMTP 层拒绝）、未知收件人每日上限、CSRF 防护、安全响应头、登录失败限流；管理员令牌可作 API 兜底凭证。
 
-## 部署方式一：Worker（推荐，完整功能）
+## 部署（Worker）
 
 单个 Worker 同时承担收信、`/api` 和前端。需要 Node.js 20+、Cloudflare 账号、域名已接入 Cloudflare DNS。
 
@@ -34,27 +34,7 @@ npx wrangler deploy
 
 推送到 `main` 也可自动部署：仓库已含 GitHub Actions（类型检查 → D1 迁移 → `wrangler deploy`），需在仓库 Secrets 设置 `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID`。
 
-## 部署方式二：Pages 前端 + Worker 后端
-
-Pages 不能跑收信的 `email()` handler，所以 Pages 只托管前端静态页，`/api` 由 `deploy/pages/_worker.js` 反向代理到已部署的 Worker；收信、数据库、发信仍全部由 Worker 承担。**必须先按方式一部署好 Worker。**
-
-```bash
-npm run package   # 生成 dist/cloudflare-worker-email-pages.zip（前端 + _worker.js）
-```
-
-把该 zip 上传到 Cloudflare Pages（Create project → Upload assets），或用 Wrangler：
-
-```bash
-unzip dist/cloudflare-worker-email-pages.zip -d dist/pages && npx wrangler pages deploy dist/pages --project-name cloudflare-worker-email-pages
-```
-
-然后在 Pages 项目 Settings → Environment variables 设置：
-
-- `WORKER_ORIGIN` = Worker 地址，如 `https://cloudflare-worker-email.<你的子域>.workers.dev`
-
-未设置时 `/api` 返回 503 提示。设置后重新部署一次 Pages 即可通过 Pages 域名使用完整界面。
-
-`npm run package` 同时生成 `dist/cloudflare-worker-email-worker.zip`（方式一的完整部署包，解压后按上面命令部署，内含 `DEPLOY.md`）。
+`npm run package` 生成 `dist/cloudflare-worker-email-worker.zip`（完整部署包，解压后按上面命令部署，内含 `DEPLOY.md`）。注：Cloudflare Pages 不能跑收信的 `email()` handler，无法独立实现邮箱功能，故不提供 Pages 部署方式。
 
 ## 本地开发
 
@@ -78,7 +58,6 @@ src/            Worker 后端（收信 handler、API、认证、设置、回收�
 public/         前端静态页
 migrations/     D1 迁移 0001–0008
 deploy/worker/  Worker 部署说明
-deploy/pages/   Pages 前端代理（_worker.js + wrangler.toml）
 scripts/        打包脚本（npm run package）
 wrangler.jsonc  Worker 配置（D1/R2 绑定、静态资源）
 ```
