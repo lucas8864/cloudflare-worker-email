@@ -769,8 +769,12 @@
       checkedIds.clear(); updateBatchBar();
       loadEmails().catch((e) => notify(e.message));
     }
-    document.querySelectorAll(".nav").forEach((el) =>
+    document.querySelectorAll(".nav[data-view]").forEach((el) =>
       el.classList.toggle("active", el.dataset.view === view));
+    // Highlight "更多" when the current view lives inside the More sheet,
+    // otherwise the mobile bottom bar shows no active item at all.
+    $("nav-more-toggle").classList.toggle("active",
+      ["spam", "trash", "addresses", "users", "rules", "settings"].includes(view));
     document.querySelector(".sidebar nav").classList.remove("nav-expanded");
     $("nav-more-toggle").setAttribute("aria-expanded", "false");
     $("page-title").textContent = ({
@@ -1096,12 +1100,29 @@
       notify("已刷新");
     } catch (e) { notify(e.message); }
   });
-  document.querySelectorAll(".nav").forEach((button) =>
+  // Only real view buttons switch views. The "更多" toggle also carries the
+  // .nav class for styling but has no data-view; binding it here would call
+  // switchView(undefined), hide every view, and throw.
+  document.querySelectorAll(".nav[data-view]").forEach((button) =>
     button.addEventListener("click", () => switchView(button.dataset.view)));
-  $("nav-more-toggle").addEventListener("click", () => {
+  const closeMoreSheet = () => {
+    document.querySelector(".sidebar nav").classList.remove("nav-expanded");
+    $("nav-more-toggle").setAttribute("aria-expanded", "false");
+  };
+  $("nav-more-toggle").addEventListener("click", (event) => {
+    event.stopPropagation();
     const nav = document.querySelector(".sidebar nav");
     const open = nav.classList.toggle("nav-expanded");
     $("nav-more-toggle").setAttribute("aria-expanded", String(open));
+  });
+  document.addEventListener("click", (event) => {
+    const nav = document.querySelector(".sidebar nav");
+    if (nav.classList.contains("nav-expanded") && !nav.contains(event.target)) {
+      closeMoreSheet();
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeMoreSheet();
   });
   $("mailbox-switcher").addEventListener("change", () => {
     selectedId = null;
