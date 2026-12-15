@@ -23,5 +23,3 @@ Cloudflare Dashboard → 你的域名 → Email → Email Routing：启用后添
 （指定地址或 Catch-all），动作选 **Send to a Worker**，目标选本 Worker。
 部署后打开 Worker 地址，用管理员令牌首次初始化管理员账户，之后用用户名密码登录。
 
-也可以用打包脚本生成 zip：`npm run package` → `dist/cloudflare-worker-email-worker.zip`，
-解压后在该目录执行上面的命令即可。

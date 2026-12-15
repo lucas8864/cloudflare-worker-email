@@ -34,19 +34,12 @@ npx wrangler deploy
 
 推送到 `main` 也可自动部署：仓库已含 GitHub Actions（类型检查 → D1 迁移 → `wrangler deploy`），需在仓库 Secrets 设置 `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID`。
 
-`npm run package` 生成 `dist/cloudflare-worker-email-worker.zip`（完整部署包，解压后按上面命令部署，内含 `DEPLOY.md`）和下面的 Pages 包。
 
 ## 部署方式二：Pages 高级模式（`_worker.js`）
 
-用 Pages 域名跑完整后台界面 + `/api`：`src/pages.ts` 打包成单文件 `_worker.js` 与静态文件同放包根，D1/R2 在 Pages 项目里绑定同名 `DB`/`MAIL_BUCKET`（与 Worker 共用同一数据库和 bucket），`ADMIN_TOKEN` 等在 Pages 环境变量/密钥设置。**限制：Pages 的 `_worker.js` 不支持 `email()` 收信 handler，收信仍需一个 Worker 作为 Email Routing 的 Send to a Worker 目标**（可就是方式一部署的同一个应用）。
+用 Pages 域名跑完整后台界面 + `/api`：部署包含 `_worker.js` 的 Pages 包（`_worker.js` 在包根目录），在 Pages 项目里绑定与 Worker 相同的 D1（绑定名 `DB`）和 R2（绑定名 `MAIL_BUCKET`），并设置 `ADMIN_TOKEN` 等环境变量/密钥。细节见 `deploy/pages/README.md`。
 
-```bash
-npm run package   # 生成 dist/cloudflare-worker-email-pages.zip（_worker.js 在根目录）
-# Dashboard 上传该 zip，或：
-npx wrangler pages deploy dist/pkg-pages --config deploy/pages/wrangler.toml
-```
-
-细节见 `deploy/pages/README.md`。
+**限制**：Pages 的 `_worker.js` 不支持 `email()` 收信，收信仍需一个 Worker 作为 Email Routing 的 **Send to a Worker** 目标（可就是方式一部署的同一个应用，共用同一 D1/R2）。
 
 ## 本地开发
 
@@ -71,6 +64,5 @@ public/         前端静态页
 migrations/     D1 迁移 0001–0008
 deploy/worker/  Worker 部署说明
 deploy/pages/   Pages 高级模式部署说明与 wrangler.toml
-scripts/        打包脚本（npm run package）
 wrangler.jsonc  Worker 配置（D1/R2 绑定、静态资源）
 ```
