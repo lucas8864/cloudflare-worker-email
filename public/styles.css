@@ -622,3 +622,25 @@ input[type="range"] { width:150px; accent-color:var(--accent); padding:0; border
 }
 
 .detail-actions-top { margin: 0 0 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+
+/* Batch actions */
+.batch-bar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  margin-bottom: 12px; padding: 8px 10px;
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: rgb(var(--fg-rgb) / .015); font-size: 12.5px;
+}
+.batch-bar button, .batch-bar select { height: 32px; }
+.batch-all { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; min-height: 32px; }
+.batch-all input, .mail-check { width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; flex: none; }
+.mail-check { margin-top: 5px; }
+.mail-open {
+  display: flex; gap: 11px; flex: 1; min-width: 0; height: auto; padding: 0;
+  background: transparent; border: 0; box-shadow: none; text-align: left;
+  align-items: flex-start; color: inherit; font: inherit; cursor: pointer;
+}
+.mail-open:hover { background: transparent; }
+@media (max-width: 680px) {
+  .batch-bar button, .batch-bar select, .batch-all { min-height: 40px; }
+  .mail-check { width: 20px; height: 20px; }
+}

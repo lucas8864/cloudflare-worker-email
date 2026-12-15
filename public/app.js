@@ -6,6 +6,7 @@
   let addresses = [];
   let users = [];
   let selectedId = null;
+  const checkedIds = new Set();
   let mailCursor = null;
   let listAppended = false;
   let pollTimer = null;
@@ -205,6 +206,7 @@
     const data = await api("/api/addresses");
     addresses = data.addresses;
     renderMailboxSwitcher();
+    renderBatchTargets();
     $("address-list").innerHTML = addresses.map((a) => `
       <div class="simple-row address-row" data-id="${escapeText(a.id)}">
         ${avatarHtml(a.display_name || a.address)}
@@ -335,14 +337,59 @@
 
   function mailItemHtml(mail) {
     return `
-      <button class="mail-item ${selectedId === mail.id ? "selected" : ""} ${mail.status === "unread" ? "unread" : ""}" data-id="${escapeText(mail.id)}">
+      <div class="mail-item ${selectedId === mail.id ? "selected" : ""} ${mail.status === "unread" ? "unread" : ""}" data-id="${escapeText(mail.id)}">
+        <input type="checkbox" class="mail-check" data-check="${escapeText(mail.id)}" ${checkedIds.has(mail.id) ? "checked" : ""} aria-label="选择邮件">
+        <button type="button" class="mail-open" data-open="${escapeText(mail.id)}">
         ${avatarHtml(mail.header_from || mail.envelope_from)}
         <span class="mail-main">
           <span class="mail-from"><span class="sender">${mail.status === "unread" ? '<i class="unread-dot"></i>' : ""}${escapeText(senderName(mail.header_from || mail.envelope_from))}</span><small>${escapeText(fmtTime(mail.received_at))}</small></span>
           <span class="mail-subject">${escapeText(mail.subject || "(无主题)")}</span>
           <span class="mail-meta">${escapeText(mail.envelope_to)}</span>
         </span>
-      </button>`;
+        </button>
+      </div>`;
+  }
+
+
+  function updateBatchBar() {
+    const n = checkedIds.size;
+    $("batch-count").textContent = `已选 ${n} 封`;
+    document.querySelectorAll("[data-batch]").forEach((b) => { b.disabled = n === 0; });
+    $("batch-move-target").disabled = n === 0;
+    const boxes = document.querySelectorAll(".mail-check");
+    const all = $("batch-select-all");
+    all.checked = boxes.length > 0 && [...boxes].every((b) => b.checked);
+    all.indeterminate = n > 0 && !all.checked;
+  }
+
+  function renderBatchTargets() {
+    const sel = $("batch-move-target");
+    const current = sel.value;
+    sel.innerHTML = '<option value="">转移到…</option>' + addresses.map((a) =>
+      `<option value="${escapeText(a.address)}">${escapeText(a.address)}</option>`).join("");
+    sel.value = current;
+  }
+
+  async function runBatch(action) {
+    const ids = [...checkedIds];
+    if (!ids.length) return;
+    const payload = { ids, action };
+    if (action === "delete" && !confirm(`删除选中的 ${ids.length} 封邮件？原始邮件和附件也会删除，不能恢复。`)) return;
+    if (action === "move") {
+      payload.target = $("batch-move-target").value;
+      if (!payload.target) { notify("先选择要转移到的地址"); return; }
+    }
+    const result = await api("/api/emails/batch", {
+      method: "POST", body: JSON.stringify(payload)
+    });
+    notify(`批量操作完成：成功 ${result.done} 封${result.skipped ? `，跳过 ${result.skipped} 封` : ""}`);
+    checkedIds.clear();
+    if (action === "delete" && ids.includes(selectedId)) {
+      selectedId = null;
+      $("mail-detail").classList.remove("detail-open");
+      $("mail-detail").innerHTML = '<div class="empty detail-empty">选择一封邮件查看详情</div>';
+    }
+    await Promise.all([loadStats(), loadEmails()]);
   }
 
   async function loadEmails(append = false) {
@@ -357,6 +404,7 @@
     const data = await api(`/api/emails?${params}`);
     const list = $("mail-list");
     mailCursor = data.nextCursor || null;
+    if (!append) { checkedIds.clear(); updateBatchBar(); }
     if (!append && !data.emails.length) {
       list.innerHTML = '<div class="empty">没有找到邮件</div>';
       $("mail-detail").innerHTML = '<div class="empty detail-empty">选择一封邮件查看详情</div>';
@@ -372,9 +420,17 @@
       list.innerHTML = html;
       if (!data.emails.some((mail) => mail.id === selectedId)) selectedId = null;
     }
-    list.querySelectorAll(".mail-item:not([data-bound])").forEach((button) => {
+    list.querySelectorAll(".mail-open:not([data-bound])").forEach((button) => {
       button.dataset.bound = "1";
-      button.addEventListener("click", () => openEmail(button.dataset.id).catch((e) => notify(e.message)));
+      button.addEventListener("click", () => openEmail(button.dataset.open).catch((e) => notify(e.message)));
+    });
+    list.querySelectorAll(".mail-check:not([data-bound])").forEach((box) => {
+      box.dataset.bound = "1";
+      box.addEventListener("change", () => {
+        if (box.checked) checkedIds.add(box.dataset.check);
+        else checkedIds.delete(box.dataset.check);
+        updateBatchBar();
+      });
     });
     if (mailCursor) {
       list.insertAdjacentHTML("beforeend",
@@ -952,6 +1008,18 @@
   });
   $("status-filter").addEventListener("change", () =>
     loadEmails().catch((e) => notify(e.message)));
+
+  $("batch-select-all").addEventListener("change", (event) => {
+    document.querySelectorAll(".mail-check").forEach((box) => {
+      box.checked = event.target.checked;
+      if (box.checked) checkedIds.add(box.dataset.check);
+      else checkedIds.delete(box.dataset.check);
+    });
+    updateBatchBar();
+  });
+  document.querySelectorAll("[data-batch]").forEach((button) =>
+    button.addEventListener("click", () =>
+      runBatch(button.dataset.batch).catch((e) => notify(e.message))));
 
   $("compose-form").addEventListener("submit", async (event) => {
     event.preventDefault();

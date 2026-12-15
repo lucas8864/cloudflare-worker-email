@@ -602,7 +602,7 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
         const term = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
         values.push(term, term, term, term);
       }
-      if (status && ["unread", "read", "archived"].includes(status)) {
+      if (status && ["unread", "read", "archived", "spam"].includes(status)) {
         clauses.push("status = ?");
         values.push(status);
       }
@@ -630,6 +630,63 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
         emails,
         nextCursor: emails.length === limit && last ? `${last.received_at}|${last.id}` : null
       });
+    }
+
+
+    if (path === "/api/emails/batch" && request.method === "POST") {
+      const body = await request.json().catch(() => null) as
+        { ids?: unknown; action?: unknown; target?: unknown } | null;
+      const actions = ["read", "unread", "archived", "spam", "delete", "move"];
+      if (!body || !Array.isArray(body.ids) || typeof body.action !== "string" ||
+          !actions.includes(body.action)) {
+        return json({ error: "Invalid batch request" }, 400);
+      }
+      const ids = [...new Set(body.ids.filter(
+        (id): id is string => typeof id === "string" && id.length > 0))];
+      if (!ids.length || ids.length > 200) {
+        return json({ error: "ids must contain 1-200 emails" }, 400);
+      }
+      const action = body.action;
+      let target = "";
+      if (action === "move") {
+        target = normalizeEmail(body.target);
+        const row = target ? await env.DB.prepare(
+          "SELECT owner_user_id FROM email_addresses WHERE lower(address) = ?"
+        ).bind(target).first<{ owner_user_id: string | null }>() : null;
+        if (!row || (principal.role !== "admin" && row.owner_user_id !== principal.userId)) {
+          return json({ error: "目标地址不存在或无权转移到该地址" }, 400);
+        }
+      }
+      let done = 0, skipped = 0;
+      for (const id of ids) {
+        const email = await env.DB.prepare(
+          "SELECT id, envelope_to, subject, raw_key FROM emails WHERE id = ?"
+        ).bind(id).first<{ id: string; envelope_to: string; subject: string | null; raw_key: string | null }>();
+        if (!email || !(await canAccessEmail(env, principal, email.envelope_to))) {
+          skipped++; continue;
+        }
+        if (action === "delete") {
+          const atts = await env.DB.prepare(
+            "SELECT r2_key FROM attachments WHERE email_id = ?"
+          ).bind(id).all<{ r2_key: string }>();
+          const keys = [email.raw_key, ...(atts.results || []).map((a) => a.r2_key)];
+          await Promise.all(keys.filter(Boolean).map((key) => env.MAIL_BUCKET.delete(key as string)));
+          await env.DB.batch([
+            env.DB.prepare("DELETE FROM attachments WHERE email_id = ?").bind(id),
+            env.DB.prepare("DELETE FROM emails WHERE id = ?").bind(id)
+          ]);
+        } else if (action === "move") {
+          await env.DB.prepare("UPDATE emails SET envelope_to = ? WHERE id = ?")
+            .bind(target, id).run();
+        } else {
+          await env.DB.prepare("UPDATE emails SET status = ? WHERE id = ?")
+            .bind(action, id).run();
+        }
+        done++;
+      }
+      await writeLog(env.DB, `email.batch.${action}`, null,
+        `done=${done} skipped=${skipped}${action === "move" ? ` target=${target}` : ""}`);
+      return json({ ok: true, done, skipped });
     }
 
     const detailMatch = path.match(/^\/api\/emails\/([0-9a-f-]+)$/i);
@@ -674,7 +731,7 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
         return json({ error: "Not found" }, 404);
       }
       const body = await request.json() as { status?: string };
-      if (!body.status || !["unread", "read", "archived"].includes(body.status)) {
+      if (!body.status || !["unread", "read", "archived", "spam"].includes(body.status)) {
         return json({ error: "Invalid status" }, 400);
       }
       await env.DB.prepare("UPDATE emails SET status = ? WHERE id = ?")

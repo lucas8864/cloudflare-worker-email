@@ -88,7 +88,19 @@
         </div>
         <div class="toolbar">
           <div class="search-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="search" type="search" aria-label="搜索邮件" placeholder="搜索发件人、收件人、主题或正文"></div>
-          <select id="status-filter" aria-label="按状态筛选"><option value="">全部状态</option><option value="unread">未读</option><option value="read">已读</option><option value="archived">已归档</option></select>
+          <select id="status-filter" aria-label="按状态筛选"><option value="">全部状态</option><option value="unread">未读</option><option value="read">已读</option><option value="archived">已归档</option><option value="spam">垃圾邮件</option></select>
+        </div>
+
+        <div class="batch-bar" id="batch-bar">
+          <label class="batch-all"><input type="checkbox" id="batch-select-all"> 全选</label>
+          <span id="batch-count" class="muted">已选 0 封</span>
+          <button type="button" class="secondary" data-batch="read" disabled>已读</button>
+          <button type="button" class="secondary" data-batch="unread" disabled>未读</button>
+          <button type="button" class="secondary" data-batch="archived" disabled>归档</button>
+          <button type="button" class="secondary" data-batch="spam" disabled>垃圾邮件</button>
+          <button type="button" class="danger" data-batch="delete" disabled>删除</button>
+          <select id="batch-move-target" aria-label="转移到" disabled><option value="">转移到…</option></select>
+          <button type="button" class="secondary" data-batch="move" disabled>转移</button>
         </div>
         <div class="mail-layout">
           <div class="mail-list panel"><div id="mail-list" class="mail-items"><div class="empty">正在加载邮件…</div></div></div>
