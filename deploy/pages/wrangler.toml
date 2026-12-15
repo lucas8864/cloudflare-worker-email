@@ -1,0 +1,38 @@
+# Cloudflare Pages (advanced mode) config for the admin UI + /api.
+# Deploy the packaged output (public/ files + bundled _worker.js):
+#   npm run package
+#   npx wrangler pages deploy dist/pkg-pages --config deploy/pages/wrangler.toml
+# Or upload dist/cloudflare-worker-email-pages.zip in the Pages dashboard
+# (Create project -> Upload assets); then bind D1/R2 and set secrets in
+# the Pages project Settings instead of using this file.
+#
+# NOTE: Pages _worker.js does NOT support the email() handler. Inbound mail
+# still needs a Worker as the Email Routing "Send to a Worker" target
+# (deploy this same app as a Worker, sharing the same D1/R2).
+name = "cloudflare-worker-email-pages"
+compatibility_date = "2026-12-14"
+compatibility_flags = ["nodejs_compat"]
+pages_build_output_dir = "../../dist/pkg-pages"
+
+[vars]
+APP_NAME = "Email Manager"
+WORKER_NAME = "cloudflare-worker-email"
+MAX_ATTACHMENT_BYTES = "15728640"
+
+# Bind the SAME D1 database and R2 bucket the Worker uses.
+# Replace database_id with your D1 id (wrangler d1 list).
+[[d1_databases]]
+binding = "DB"
+database_name = "email-manager-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[[r2_buckets]]
+binding = "MAIL_BUCKET"
+bucket_name = "email-manager-storage"
+
+# Secrets (do not put values here): set in Pages project
+# Settings -> Environment variables, or:
+#   npx wrangler pages secret put ADMIN_TOKEN --project-name cloudflare-worker-email-pages
+# Optional: RESEND_API_KEY, CF_API_TOKEN, CF_ZONE_ID.
+# Static files are served through the ASSETS binding, which Pages provides
+# automatically in advanced mode; no [assets] section is needed here.
