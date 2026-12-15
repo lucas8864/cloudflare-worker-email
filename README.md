@@ -17,7 +17,7 @@
 - 基础处理规则配置。
 - `ADMIN_TOKEN` Bearer 仍可作为管理员 API 兜底凭证。
 
-> 这是网页版邮箱管理，不提供 IMAP/POP3，也不能用 Outlook/手机邮件 App 登录；它不是完整 SMTP 邮件服务器。后台只展示纯文本正文，不直接执行邮件 HTML，避免邮件内容带来的 XSS 风险。
+> 这是网页版邮箱管理，不提供 IMAP/POP3，也不能用 Outlook/手机邮件 App 登录；它不是完整 SMTP 邮件服务器。后台默认展示纯文本正文，HTML 邮件可在沙箱 iframe 中预览（脚本不执行、远程图片默认不加载），避免邮件内容带来的 XSS 风险。
 
 ## 环境要求
 
@@ -212,6 +212,10 @@ public/
 migrations/
   0001_init.sql
   0002_webmail.sql
+  0003_auto_addresses.sql
+  0004_p0_fixes.sql
+  0005_settings.sql
+  0006_security.sql
 wrangler.jsonc
 ```
 
