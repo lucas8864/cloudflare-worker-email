@@ -452,6 +452,14 @@
     const htmlPreview = e.html_body ? buildPreview(false) : "";
     $("mail-detail").innerHTML = `
       <button type="button" class="secondary detail-back" id="detail-back">← 返回列表</button>
+      <div class="detail-actions detail-actions-top">
+        <button data-action="reply">回复</button>
+        <button class="secondary" data-action="read">标记已读</button>
+        <button class="secondary" data-action="unread">标记未读</button>
+        <button class="secondary" data-action="archived">归档</button>
+        <a class="attachment" href="/api/emails/${encodeURIComponent(id)}/raw" data-download data-filename="${escapeText(id)}.eml">下载原始邮件</a>
+        <button class="danger" data-action="delete">删除</button>
+      </div>
       <div class="detail-head">
         <h3>${escapeText(e.subject || "(无主题)")}</h3>
         <div class="detail-sender">
@@ -466,14 +474,6 @@
           <dt>信封发件人</dt><dd>${escapeText(e.envelope_from)}</dd>
           ${e.processing_status !== "stored" ? `<dt>处理状态</dt><dd>${escapeText(e.processing_status)}${e.error_message ? `（${escapeText(e.error_message)}）` : ""}</dd>` : ""}
         </dl>
-      </div>
-      <div class="detail-actions">
-        <button data-action="reply">回复</button>
-        <button class="secondary" data-action="read">标记已读</button>
-        <button class="secondary" data-action="unread">标记未读</button>
-        <button class="secondary" data-action="archived">归档</button>
-        <a class="attachment" href="/api/emails/${encodeURIComponent(id)}/raw" data-download data-filename="${escapeText(id)}.eml">下载原始邮件</a>
-        <button class="danger" data-action="delete">删除</button>
       </div>
       <h4>附件（${attachments.length}）</h4>
       <div class="attachment-list">${attachments.map((a) =>

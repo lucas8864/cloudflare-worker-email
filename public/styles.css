@@ -620,3 +620,5 @@ input[type="range"] { width:150px; accent-color:var(--accent); padding:0; border
   }
   .detail-back { display: inline-flex; min-height: 40px; margin-bottom: 14px; }
 }
+
+.detail-actions-top { margin: 0 0 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
