@@ -38,7 +38,7 @@ npx wrangler deploy
 
 ## Pages 部署（可选）
 
-想用 Pages 域名访问后台：部署包含 `_worker.js` 的 Pages 包，在 Pages 项目里绑定与 Worker 相同的 D1（`DB`）和 R2（`MAIL_BUCKET`），设置 `ADMIN_TOKEN`。细节见 `deploy/pages/README.md`。
+想用 Pages 域名访问后台：部署包含 `deploy/pages/_worker.js` 的 Pages 包，在 Pages 项目里绑定与 Worker 相同的 D1（`DB`）和 R2（`MAIL_BUCKET`），设置 `ADMIN_TOKEN`。细节见 `deploy/pages/README.md`。
 
 注意：Pages 不能收信，收信仍由 Worker 承担（与上面同一个应用即可，共用同一套数据）。
 

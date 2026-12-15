@@ -16,8 +16,7 @@ cp deploy/worker/README.md dist/pkg-worker/DEPLOY.md
 # handler, inbound mail still needs a Worker). Uses esbuild from the
 # existing wrangler dependency tree; run `npm ci` first.
 cp -R public/. dist/pkg-pages/
-./node_modules/.bin/esbuild src/pages.ts --bundle --format=esm \
-  --platform=neutral --target=es2022 --outfile=dist/pkg-pages/_worker.js
+cp deploy/pages/_worker.js dist/pkg-pages/
 cp deploy/pages/README.md dist/pkg-pages/DEPLOY.md
 (cd dist/pkg-pages && zip -qr ../cloudflare-worker-email-pages.zip .)
 
