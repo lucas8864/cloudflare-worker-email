@@ -7,6 +7,7 @@ import {
 } from "./auth";
 import { deleteRoutingRule, syncRoutingRule } from "./cloudflare";
 import { getSettings, saveSettings, PUBLIC_SETTING_KEYS, type SystemSettings } from "./settings";
+import { purgeEmail, purgeExpiredTrash } from "./trash";
 
 // Best-effort brute-force brake for failed auth attempts. Per-isolate memory
 // only; for real protection also use Cloudflare Access / WAF rate limiting.
@@ -187,7 +188,7 @@ function csrfBlocked(request: Request): boolean {
   return Boolean(request.headers.get("cookie"));
 }
 
-export async function handleApi(request: Request, env: Env): Promise<Response> {
+export async function handleApi(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
   if (request.method === "OPTIONS") {
@@ -573,11 +574,11 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
       if (mailbox) { clauses.push("lower(envelope_to) = ?"); values.push(mailbox); }
       const where = clauses.join(" AND ");
       const [total, unread, today] = await Promise.all([
-        env.DB.prepare(`SELECT COUNT(*) AS count FROM emails WHERE ${where}`)
+        env.DB.prepare(`SELECT COUNT(*) AS count FROM emails WHERE ${where} AND status != 'trashed'`)
           .bind(...values).first<{ count: number }>(),
         env.DB.prepare(`SELECT COUNT(*) AS count FROM emails WHERE ${where} AND status = 'unread'`)
           .bind(...values).first<{ count: number }>(),
-        env.DB.prepare(`SELECT COUNT(*) AS count FROM emails WHERE ${where} AND received_at >= ?`)
+        env.DB.prepare(`SELECT COUNT(*) AS count FROM emails WHERE ${where} AND status != 'trashed' AND received_at >= ?`)
           .bind(...values, startOfTodayShanghai())
           .first<{ count: number }>()
       ]);
@@ -585,6 +586,7 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
     }
 
     if (path === "/api/emails" && request.method === "GET") {
+      if (ctx) ctx.waitUntil(purgeExpiredTrash(env).catch(() => {}));
       const q = (url.searchParams.get("q") || "").trim().slice(0, 200);
       const status = url.searchParams.get("status");
       const mailbox = normalizeEmail(url.searchParams.get("mailbox") || "");
@@ -602,9 +604,11 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
         const term = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
         values.push(term, term, term, term);
       }
-      if (status && ["unread", "read", "archived", "spam"].includes(status)) {
+      if (status && ["unread", "read", "archived", "spam", "trashed"].includes(status)) {
         clauses.push("status = ?");
         values.push(status);
+      } else {
+        clauses.push("status NOT IN ('trashed', 'spam')");
       }
       if (cursor) {
         const sep = cursor.indexOf("|");
@@ -636,7 +640,7 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
     if (path === "/api/emails/batch" && request.method === "POST") {
       const body = await request.json().catch(() => null) as
         { ids?: unknown; action?: unknown; target?: unknown } | null;
-      const actions = ["read", "unread", "archived", "spam", "delete", "move"];
+      const actions = ["read", "unread", "archived", "spam", "delete", "move", "restore", "purge"];
       if (!body || !Array.isArray(body.ids) || typeof body.action !== "string" ||
           !actions.includes(body.action)) {
         return json({ error: "Invalid batch request" }, 400);
@@ -660,21 +664,23 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
       let done = 0, skipped = 0;
       for (const id of ids) {
         const email = await env.DB.prepare(
-          "SELECT id, envelope_to, subject, raw_key FROM emails WHERE id = ?"
-        ).bind(id).first<{ id: string; envelope_to: string; subject: string | null; raw_key: string | null }>();
+          "SELECT id, envelope_to, subject, raw_key, status FROM emails WHERE id = ?"
+        ).bind(id).first<{ id: string; envelope_to: string; subject: string | null; raw_key: string | null; status: string }>();
         if (!email || !(await canAccessEmail(env, principal, email.envelope_to))) {
           skipped++; continue;
         }
-        if (action === "delete") {
-          const atts = await env.DB.prepare(
-            "SELECT r2_key FROM attachments WHERE email_id = ?"
-          ).bind(id).all<{ r2_key: string }>();
-          const keys = [email.raw_key, ...(atts.results || []).map((a) => a.r2_key)];
-          await Promise.all(keys.filter(Boolean).map((key) => env.MAIL_BUCKET.delete(key as string)));
-          await env.DB.batch([
-            env.DB.prepare("DELETE FROM attachments WHERE email_id = ?").bind(id),
-            env.DB.prepare("DELETE FROM emails WHERE id = ?").bind(id)
-          ]);
+        if (action === "purge" || (action === "delete" && email.status === "trashed")) {
+          if (email.status !== "trashed") { skipped++; continue; }
+          await purgeEmail(env, id, email.raw_key);
+        } else if (action === "delete") {
+          await env.DB.prepare(
+            "UPDATE emails SET status = 'trashed', deleted_at = ? WHERE id = ?"
+          ).bind(new Date().toISOString(), id).run();
+        } else if (action === "restore") {
+          if (email.status !== "trashed") { skipped++; continue; }
+          await env.DB.prepare(
+            "UPDATE emails SET status = 'read', deleted_at = NULL WHERE id = ?"
+          ).bind(id).run();
         } else if (action === "move") {
           await env.DB.prepare("UPDATE emails SET envelope_to = ? WHERE id = ?")
             .bind(target, id).run();
@@ -702,25 +708,38 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
       return json({ email, attachments: attachments.results || [] });
     }
 
+    const restoreMatch = path.match(/^\/api\/emails\/([0-9a-f-]+)\/restore$/i);
+    if (restoreMatch && request.method === "POST") {
+      const email = await env.DB.prepare("SELECT envelope_to, status FROM emails WHERE id = ?")
+        .bind(restoreMatch[1]).first<{ envelope_to: string; status: string }>();
+      if (!email || !(await canAccessEmail(env, principal, email.envelope_to))) {
+        return json({ error: "Not found" }, 404);
+      }
+      if (email.status !== "trashed") return json({ error: "邮件不在回收站" }, 400);
+      await env.DB.prepare(
+        "UPDATE emails SET status = 'read', deleted_at = NULL WHERE id = ?"
+      ).bind(restoreMatch[1]).run();
+      await writeLog(env.DB, "email.restore", restoreMatch[1], null);
+      return json({ ok: true });
+    }
+
     if (detailMatch && request.method === "DELETE") {
       const email = await env.DB.prepare("SELECT * FROM emails WHERE id = ?")
         .bind(detailMatch[1]).first<EmailRecord>();
       if (!email || !(await canAccessEmail(env, principal, email.envelope_to))) {
         return json({ error: "Not found" }, 404);
       }
-      const attachments = await env.DB.prepare(
-        "SELECT r2_key FROM attachments WHERE email_id = ?"
-      ).bind(email.id).all<{ r2_key: string }>();
-      const keys = [email.raw_key, ...(attachments.results || []).map((a) => a.r2_key)];
-      // Delete storage first; missing objects are fine. If R2 deletion
-      // throws, keep the D1 rows so the mail is not silently orphaned.
-      await Promise.all(keys.filter(Boolean).map((key) => env.MAIL_BUCKET.delete(key)));
-      await env.DB.batch([
-        env.DB.prepare("DELETE FROM attachments WHERE email_id = ?").bind(email.id),
-        env.DB.prepare("DELETE FROM emails WHERE id = ?").bind(email.id)
-      ]);
+      if (email.status === "trashed") {
+        // Already in trash: permanent delete (R2 first, then D1 rows).
+        await purgeEmail(env, email.id, email.raw_key);
+        await writeLog(env.DB, "email.purge", email.id, email.subject);
+        return json({ ok: true, purged: true });
+      }
+      await env.DB.prepare(
+        "UPDATE emails SET status = 'trashed', deleted_at = ? WHERE id = ?"
+      ).bind(new Date().toISOString(), email.id).run();
       await writeLog(env.DB, "email.delete", email.id, email.subject);
-      return json({ ok: true });
+      return json({ ok: true, trashed: true });
     }
 
     const statusMatch = path.match(/^\/api\/emails\/([0-9a-f-]+)\/status$/i);
@@ -734,7 +753,7 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
       if (!body.status || !["unread", "read", "archived", "spam"].includes(body.status)) {
         return json({ error: "Invalid status" }, 400);
       }
-      await env.DB.prepare("UPDATE emails SET status = ? WHERE id = ?")
+      await env.DB.prepare("UPDATE emails SET status = ?, deleted_at = NULL WHERE id = ?")
         .bind(body.status, statusMatch[1]).run();
       await writeLog(env.DB, "email.status", statusMatch[1], body.status);
       return json({ ok: true });

@@ -1,6 +1,7 @@
 import type { Env } from "./types";
 import { handleApi } from "./api";
 import { handleIncomingEmail } from "./email/handler";
+import { purgeExpiredTrash } from "./trash";
 
 function withSecurityHeaders(response: Response): Response {
   const headers = new Headers(response.headers);
@@ -15,13 +16,14 @@ function withSecurityHeaders(response: Response): Response {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
-    if (url.pathname.startsWith("/api/")) return withSecurityHeaders(await handleApi(request, env));
+    if (url.pathname.startsWith("/api/")) return withSecurityHeaders(await handleApi(request, env, ctx));
     return withSecurityHeaders(await env.ASSETS.fetch(request));
   },
 
-  async email(message: ForwardableEmailMessage, env: Env): Promise<void> {
+  async email(message: ForwardableEmailMessage, env: Env, ctx: ExecutionContext): Promise<void> {
     await handleIncomingEmail(message, env);
+    ctx.waitUntil(purgeExpiredTrash(env).catch(() => {}));
   }
 };

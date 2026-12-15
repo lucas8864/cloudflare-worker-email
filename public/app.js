@@ -157,7 +157,7 @@
   function startPolling() {
     if (pollTimer) return;
     const tick = async () => {
-      if (!me || document.hidden || currentView !== "inbox") return;
+      if (!me || document.hidden || !["inbox","spam","trash"].includes(currentView)) return;
       try {
         await loadStats();
         if (!listAppended) await loadEmails();
@@ -374,7 +374,8 @@
     const ids = [...checkedIds];
     if (!ids.length) return;
     const payload = { ids, action };
-    if (action === "delete" && !confirm(`删除选中的 ${ids.length} 封邮件？原始邮件和附件也会删除，不能恢复。`)) return;
+    if (action === "delete" && !confirm(`将选中的 ${ids.length} 封邮件移入回收站？30 天内可恢复。`)) return;
+    if (action === "purge" && !confirm(`彻底删除选中的 ${ids.length} 封邮件？原始邮件和附件也会删除，不能恢复。`)) return;
     if (action === "move") {
       payload.target = $("batch-move-target").value;
       if (!payload.target) { notify("先选择要转移到的地址"); return; }
@@ -384,7 +385,7 @@
     });
     notify(`批量操作完成：成功 ${result.done} 封${result.skipped ? `，跳过 ${result.skipped} 封` : ""}`);
     checkedIds.clear();
-    if (action === "delete" && ids.includes(selectedId)) {
+    if (["delete","purge","restore"].includes(action) && ids.includes(selectedId)) {
       selectedId = null;
       $("mail-detail").classList.remove("detail-open");
       $("mail-detail").innerHTML = '<div class="empty detail-empty">选择一封邮件查看详情</div>';
@@ -509,12 +510,16 @@
     $("mail-detail").innerHTML = `
       <button type="button" class="secondary detail-back" id="detail-back">← 返回列表</button>
       <div class="detail-actions detail-actions-top">
+        ${e.status === "trashed" ? `
+        <button data-action="restore">恢复</button>
+        <a class="attachment" href="/api/emails/${encodeURIComponent(id)}/raw" data-download data-filename="${escapeText(id)}.eml">下载原始邮件</a>
+        <button class="danger" data-action="delete">彻底删除</button>` : `
         <button data-action="reply">回复</button>
         <button class="secondary" data-action="read">标记已读</button>
         <button class="secondary" data-action="unread">标记未读</button>
         <button class="secondary" data-action="archived">归档</button>
         <a class="attachment" href="/api/emails/${encodeURIComponent(id)}/raw" data-download data-filename="${escapeText(id)}.eml">下载原始邮件</a>
-        <button class="danger" data-action="delete">删除</button>
+        <button class="danger" data-action="delete">删除</button>`}
       </div>
       <div class="detail-head">
         <h3>${escapeText(e.subject || "(无主题)")}</h3>
@@ -555,13 +560,25 @@
             startReply(e);
             return;
           }
+          if (action === "restore") {
+            await api(`/api/emails/${id}/restore`, { method: "POST" });
+            selectedId = null;
+            $("mail-detail").classList.remove("detail-open");
+            $("mail-detail").innerHTML = '<div class="empty detail-empty">选择一封邮件查看详情</div>';
+            notify("邮件已恢复");
+            await Promise.all([loadStats(), loadEmails()]);
+            return;
+          }
           if (action === "delete") {
-            if (!confirm("删除这封邮件？原始邮件和附件也会从存储中删除，不能恢复。")) return;
+            const inTrash = e.status === "trashed";
+            if (!confirm(inTrash
+              ? "彻底删除这封邮件？原始邮件和附件也会从存储中删除，不能恢复。"
+              : "将这封邮件移入回收站？30 天内可恢复。")) return;
             await api(`/api/emails/${id}`, { method: "DELETE" });
             selectedId = null;
             $("mail-detail").classList.remove("detail-open");
             $("mail-detail").innerHTML = '<div class="empty detail-empty">选择一封邮件查看详情</div>';
-            notify("邮件已删除");
+            notify(inTrash ? "邮件已彻底删除" : "邮件已移入回收站");
             await Promise.all([loadStats(), loadEmails()]);
             return;
           }
@@ -667,12 +684,25 @@
   function switchView(view) {
     currentView = view;
     $("mail-detail").classList.remove("detail-open");
+    const mailView = ["inbox", "spam", "trash"].includes(view);
     document.querySelectorAll(".view").forEach((el) => el.classList.add("hidden"));
-    $(`view-${view}`).classList.remove("hidden");
+    $(`view-${mailView ? "inbox" : view}`).classList.remove("hidden");
+    if (mailView) {
+      $("status-filter").value = view === "spam" ? "spam" : view === "trash" ? "trashed" : "";
+      const inTrash = view === "trash";
+      document.querySelectorAll("[data-batch]").forEach((b) => {
+        const trashOnly = ["restore", "purge"].includes(b.dataset.batch);
+        b.classList.toggle("hidden", inTrash ? !trashOnly : trashOnly);
+      });
+      $("batch-move-target").classList.toggle("hidden", inTrash);
+      $("trash-note").classList.toggle("hidden", !inTrash);
+      checkedIds.clear(); updateBatchBar();
+      loadEmails().catch((e) => notify(e.message));
+    }
     document.querySelectorAll(".nav").forEach((el) =>
       el.classList.toggle("active", el.dataset.view === view));
     $("page-title").textContent = ({
-      inbox: "收件箱", compose: "写邮件", sent: "已发送",
+      inbox: "收件箱", spam: "垃圾邮件", trash: "回收站", compose: "写邮件", sent: "已发送",
       addresses: "邮箱地址", users: "用户账户", rules: "处理规则", settings: "设置"
     })[view];
     if (view === "addresses") loadAddresses().catch((e) => notify(e.message));

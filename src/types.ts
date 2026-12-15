@@ -26,7 +26,8 @@ export interface EmailRecord {
   received_at: string;
   message_date: string | null;
   raw_key: string;
-  status: "unread" | "read" | "archived";
+  status: "unread" | "read" | "archived" | "spam" | "trashed";
+  deleted_at: string | null;
   processing_status: "stored" | "partial" | "failed";
   size_bytes: number;
   error_message: string | null;
