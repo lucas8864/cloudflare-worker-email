@@ -456,7 +456,13 @@ export async function handleApi(request: Request, env: Env, ctx?: ExecutionConte
         ? await env.DB.prepare(`${ADDRESS_SELECT} ORDER BY a.address`).all<AddressRow>()
         : await env.DB.prepare(`${ADDRESS_SELECT} WHERE a.owner_user_id = ? ORDER BY a.address`)
             .bind(principal.userId).all<AddressRow>();
-      return json({ addresses: rows.results || [] });
+      const list = rows.results || [];
+      // Ordinary users only need their own addresses; forwarding targets,
+      // internal notes and routing state are admin-only details.
+      return json({ addresses: isAdmin ? list : list.map((a) => ({
+        id: a.id, address: a.address, display_name: a.display_name,
+        enabled: a.enabled, owner_user_id: a.owner_user_id,
+      })) });
     }
 
     if (path === "/api/addresses" && request.method === "POST") {

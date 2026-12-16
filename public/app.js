@@ -244,10 +244,10 @@
           <span class="row-title"><b>${escapeText(a.address)}</b>
             <span class="pill ${a.enabled ? "ok" : ""}">${a.enabled ? "启用" : "停用"}</span>
             ${isAdmin() && !a.owner_user_id ? '<span class="pill unassigned">未分配</span>' : ""}
-            <span class="pill ${a.routing_status === "synced" ? "ok" : a.routing_status === "error" ? "err" : "warn"}">${escapeText(routingLabel(a))}</span>
+            ${isAdmin() ? `<span class="pill ${a.routing_status === "synced" ? "ok" : a.routing_status === "error" ? "err" : "warn"}">${escapeText(routingLabel(a))}</span>` : ""}
           </span>
           <small>${[a.display_name, isAdmin() ? `所属：${a.owner_username || "未分配"}` : "",
-            a.forward_to ? `转发到 ${a.forward_to}` : "", a.note].filter(Boolean).map(escapeText).join(" · ")}</small>
+            isAdmin() && a.forward_to ? `转发到 ${a.forward_to}` : "", isAdmin() ? a.note : ""].filter(Boolean).map(escapeText).join(" · ")}</small>
         </div>
         ${isAdmin() ? `<div class="row-actions">
           <select data-field="owner">
