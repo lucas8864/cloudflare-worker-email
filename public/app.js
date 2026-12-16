@@ -173,6 +173,10 @@
     try { await api("/api/auth/logout", { method: "POST" }); } catch { /* ignore */ }
     token = "";
     me = null;
+    // Clear in-memory data so a different account signing in on the same
+    // page cannot see the previous (possibly admin) session's lists.
+    users = []; addresses = [];
+    document.querySelectorAll(".view").forEach((el) => el.classList.add("hidden"));
     sessionStorage.removeItem("email_manager_token");
     $("app").classList.add("hidden");
     $("login").classList.remove("hidden");
@@ -752,6 +756,9 @@
   }
 
   function switchView(view) {
+    // Admin-only views stay closed for ordinary users even if the route is
+    // triggered directly (hidden nav is not a permission boundary).
+    if (["users", "rules"].includes(view) && !isAdmin()) view = "inbox";
     currentView = view;
     $("mail-detail").classList.remove("detail-open");
     const mailView = ["inbox", "spam", "trash"].includes(view);
