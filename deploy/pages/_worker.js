@@ -115,6 +115,13 @@ function readSessionToken(request) {
   }
   return null;
 }
+async function deleteOtherSessions(request, env, userId) {
+  const token = readSessionToken(request);
+  const hash = token ? await sha256Hex(token) : "";
+  await env.DB.prepare(
+    "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?"
+  ).bind(userId, hash).run();
+}
 async function destroySession(request, env) {
   const token = readSessionToken(request);
   if (token) {
@@ -660,6 +667,26 @@ async function handleApi(request, env, ctx) {
       if (isAuthRateLimited(request)) return json({ error: "尝试次数过多，请稍后再试" }, 429);
       recordFailedAuth(request);
       return json({ error: "Unauthorized" }, 401);
+    }
+    if (path === "/api/auth/change-password" && request.method === "POST") {
+      if (principal.kind !== "user" || !principal.userId) {
+        return json({ error: "令牌登录没有账户密码，请先创建管理员账户后再修改" }, 400);
+      }
+      const body = await request.json().catch(() => ({}));
+      if (typeof body.currentPassword !== "string" || typeof body.newPassword !== "string" || !validatePassword(body.newPassword)) {
+        return json({ error: "新密码至少 8 位" }, 400);
+      }
+      const user = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(principal.userId).first();
+      if (!user || !user.enabled || !await verifyPassword(user, body.currentPassword)) {
+        return json({ error: "当前密码不正确" }, 401);
+      }
+      const { hash, salt } = await hashPassword(body.newPassword);
+      await env.DB.prepare(
+        "UPDATE users SET password_hash = ?, password_salt = ?, updated_at = ? WHERE id = ?"
+      ).bind(hash, salt, (/* @__PURE__ */ new Date()).toISOString(), user.id).run();
+      await deleteOtherSessions(request, env, user.id);
+      await writeLog(env.DB, "user.change_password", user.id, user.username);
+      return json({ ok: true });
     }
     const isAdmin = principal.role === "admin";
     const requireAdmin = () => isAdmin ? null : json({ error: "需要管理员权限" }, 403);

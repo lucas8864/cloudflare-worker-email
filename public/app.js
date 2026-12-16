@@ -916,6 +916,17 @@
       <div class="settings-actions"><button class="secondary" id="appearance-reset">恢复默认外观</button></div>
     </div>`;
 
+    html += `<div class="panel settings-card">
+      <h3>修改密码</h3>
+      ${me && me.kind === "user" ? `
+      <p class="muted">修改后其他设备上的登录将失效，当前设备保持登录。</p>
+      ${settingRow("当前密码", "", `<input type="password" id="pwd-current" autocomplete="current-password">`)}
+      ${settingRow("新密码", "至少 8 位", `<input type="password" id="pwd-new" autocomplete="new-password">`)}
+      ${settingRow("确认新密码", "", `<input type="password" id="pwd-confirm" autocomplete="new-password">`)}
+      <div class="settings-actions"><button id="pwd-save">修改密码</button></div>`
+      : `<p class="muted">当前为管理员令牌登录，没有账户密码。请先创建管理员账户，用账户登录后再修改密码。</p>`}
+    </div>`;
+
     if (isAdmin()) {
       if (!systemSettings) {
         const data = await api("/api/settings");
@@ -994,6 +1005,26 @@
       applyAppearance(currentAppearance());
       renderSettings().catch((e) => notify(e.message));
       notify("外观已恢复默认");
+    });
+
+    const pwdSave = $("pwd-save");
+    if (pwdSave) pwdSave.addEventListener("click", async () => {
+      const current = $("pwd-current").value;
+      const next = $("pwd-new").value;
+      const confirm = $("pwd-confirm").value;
+      if (!current) { notify("请输入当前密码"); return; }
+      if (next.length < 8) { notify("新密码至少 8 位"); return; }
+      if (next !== confirm) { notify("两次输入的新密码不一致"); return; }
+      pwdSave.disabled = true;
+      try {
+        await api("/api/auth/change-password", {
+          method: "POST",
+          body: JSON.stringify({ currentPassword: current, newPassword: next })
+        });
+        $("pwd-current").value = ""; $("pwd-new").value = ""; $("pwd-confirm").value = "";
+        notify("密码已修改，其他设备需重新登录");
+      } catch (e) { notify(e.message); }
+      finally { pwdSave.disabled = false; }
     });
 
     const toggle = $("sys-auto-register");

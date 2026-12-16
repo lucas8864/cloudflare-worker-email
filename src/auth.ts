@@ -119,6 +119,17 @@ function readSessionToken(request: Request): string | null {
   return null;
 }
 
+/** Invalidate every session of a user except the one making this request. */
+export async function deleteOtherSessions(
+  request: Request, env: Env, userId: string
+): Promise<void> {
+  const token = readSessionToken(request);
+  const hash = token ? await sha256Hex(token) : "";
+  await env.DB.prepare(
+    "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?"
+  ).bind(userId, hash).run();
+}
+
 export async function destroySession(request: Request, env: Env): Promise<string> {
   const token = readSessionToken(request);
   if (token) {
