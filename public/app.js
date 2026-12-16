@@ -824,6 +824,7 @@
   const ACCENT_SWATCHES = ["#5e6ad2", "#2f81f7", "#0ea5a4", "#3fb950", "#d29922", "#e5534b", "#bc8cff", "#f778ba"];
   let publicSettings = {};
   let systemSettings = null;
+  let settingsTab = "appearance";
 
   function loadAppearance() {
     try { return JSON.parse(localStorage.getItem("appearance") || "{}"); }
@@ -895,7 +896,13 @@
 
   async function renderSettings() {
     const a = currentAppearance();
-    let html = `<div class="panel settings-card">
+    const tabs = [["appearance", "外观"], ["account", "账户与安全"]];
+    if (isAdmin()) tabs.push(["system", "系统设置"]);
+    if (!tabs.some(([key]) => key === settingsTab)) settingsTab = "appearance";
+    const page = (key) => `data-settings-page="${key}"${settingsTab === key ? "" : " hidden"}`;
+    let html = `<div class="settings-tabs" role="tablist">${tabs.map(([key, label]) =>
+      `<button type="button" role="tab" data-settings-tab="${key}" aria-selected="${settingsTab === key}" class="${settingsTab === key ? "active" : ""}">${label}</button>`).join("")}</div>
+    <div class="settings-page" ${page("appearance")}><div class="panel settings-card">
       <h3>外观</h3><p class="muted">只保存在当前浏览器，修改立即生效。</p>
       ${settingRow("主题", "界面配色方案", segControl("theme", THEME_OPTIONS, a.theme))}
       ${settingRow("强调色", "按钮、未读点和选中状态的颜色",
@@ -914,9 +921,9 @@
       ${settingRow("字体大小", "", segControl("font", [["small", "小"], ["default", "默认"], ["large", "大"]], a.font))}
       ${settingRow("侧边栏", "桌面端展开或仅图标", segControl("sidebar", [["expanded", "展开"], ["collapsed", "折叠"]], a.sidebar))}
       <div class="settings-actions"><button class="secondary" id="appearance-reset">恢复默认外观</button></div>
-    </div>`;
+    </div></div>`;
 
-    html += `<div class="panel settings-card">
+    html += `<div class="settings-page" ${page("account")}><div class="panel settings-card">
       <h3>修改密码</h3>
       ${me && me.kind === "user" ? `
       <p class="muted">修改后其他设备上的登录将失效，当前设备保持登录。</p>
@@ -925,7 +932,7 @@
       ${settingRow("确认新密码", "", `<input type="password" id="pwd-confirm" autocomplete="new-password">`)}
       <div class="settings-actions"><button id="pwd-save">修改密码</button></div>`
       : `<p class="muted">当前为管理员令牌登录，没有账户密码。请先创建管理员账户，用账户登录后再修改密码。</p>`}
-    </div>`;
+    </div></div>`;
 
     if (isAdmin()) {
       if (!systemSettings) {
@@ -934,7 +941,7 @@
       }
       const s = systemSettings;
       const num = (key) => `<input type="number" data-sys="${key}" value="${s[key]}" min="0">`;
-      html += `<div class="panel settings-card">
+      html += `<div class="settings-page" ${page("system")}><div class="panel settings-card">
         <h3>系统配置</h3><p class="muted">管理员设置，对全部用户生效，保存后立即应用。</p>
         ${settingRow("站点名称", "显示在登录页、侧边栏和浏览器标题",
           `<input type="text" data-sys="site_title" value="${escapeText(s.site_title)}" maxlength="60">`)}
@@ -967,7 +974,7 @@
           <input type="email" id="reject-input" placeholder="spam@sevblog.xyz">
           <button class="secondary" id="reject-add">加入拒收</button>
         </div><div id="reject-list"></div>
-      </div>`;
+      </div></div>`;
     }
     $("settings-wrap").innerHTML = html;
     bindSettings(a);
@@ -975,6 +982,16 @@
 
   function bindSettings(a) {
     const wrap = $("settings-wrap");
+    wrap.querySelectorAll("[data-settings-tab]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        settingsTab = btn.dataset.settingsTab;
+        wrap.querySelectorAll("[data-settings-tab]").forEach((b) => {
+          b.classList.toggle("active", b === btn);
+          b.setAttribute("aria-selected", String(b === btn));
+        });
+        wrap.querySelectorAll("[data-settings-page]").forEach((el) =>
+          el.toggleAttribute("hidden", el.dataset.settingsPage !== settingsTab));
+      }));
     wrap.querySelectorAll("[data-seg]").forEach((seg) => {
       seg.querySelectorAll("button").forEach((btn) => btn.addEventListener("click", () => {
         seg.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === btn));

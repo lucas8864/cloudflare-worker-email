@@ -510,6 +510,20 @@ body::before {
 
 /* ---------- Settings UI ---------- */
 .settings-wrap { display:grid; gap:16px; max-width:860px; }
+.settings-tabs {
+  display:flex; gap:2px; padding:3px; overflow-x:auto; scrollbar-width:none;
+  background:rgb(var(--fg-rgb)/.04); border:1px solid var(--border); border-radius:10px;
+  justify-self:start; max-width:100%;
+}
+.settings-tabs::-webkit-scrollbar { display:none; }
+.settings-tabs button {
+  flex:none; height:32px; padding:0 16px; background:transparent; border:0; box-shadow:none;
+  color:var(--text-3); font-size:13px; font-weight:550; border-radius:7px; white-space:nowrap;
+}
+.settings-tabs button:hover { color:var(--text-2); background:transparent; }
+.settings-tabs button.active { background:rgb(var(--fg-rgb)/.09); color:var(--text-1); box-shadow:0 1px 3px rgba(0,0,0,.25); }
+.settings-page { display:grid; gap:16px; }
+.settings-page[hidden] { display:none; }
 .settings-card { padding:22px 24px; }
 .settings-card h3 { margin:0 0 4px; }
 .settings-card > .muted { margin:0 0 8px; font-size:12.5px; }
@@ -601,6 +615,8 @@ input[type="range"] { width:150px; accent-color:var(--accent); padding:0; border
   .row-actions { flex-wrap: wrap; }
   .row-actions button, .row-actions select, .row-actions input { min-height: 40px; }
   .settings-card { padding: 18px 16px; }
+  .settings-tabs { justify-self:stretch; }
+  .settings-tabs button { flex:1; min-height:40px; padding:0 10px; }
   .seg { max-width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
   .seg button { min-height: 36px; flex: none; }
   .settings-actions { flex-wrap: wrap; }
