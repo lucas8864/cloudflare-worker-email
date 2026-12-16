@@ -173,10 +173,31 @@
     try { await api("/api/auth/logout", { method: "POST" }); } catch { /* ignore */ }
     token = "";
     me = null;
-    // Clear in-memory data so a different account signing in on the same
-    // page cannot see the previous (possibly admin) session's lists.
+    // Clear in-memory data AND rendered DOM so a different account signing
+    // in on the same page cannot see the previous (possibly admin)
+    // session's mail detail, sent records, settings or drafts. Hiding the
+    // views is not enough: several views only re-render after a fetch, so
+    // stale admin DOM would flash (or, for mail detail, stay) on screen.
     users = []; addresses = [];
+    selectedId = null; checkedIds.clear();
+    mailCursor = null; listAppended = false;
+    systemSettings = null;
+    currentView = "inbox";
+    for (const id of ["mail-list", "sent-list", "address-list", "user-list",
+      "rule-list", "settings-wrap", "mailbox-switcher", "compose-from",
+      "batch-move-target", "address-owner", "user-bind-address"]) {
+      const el = $(id); if (el) el.innerHTML = "";
+    }
+    $("mail-detail").innerHTML =
+      '<div class="empty detail-empty">选择一封邮件查看详情</div>';
+    $("mail-detail").classList.remove("detail-open");
+    for (const id of ["stat-total", "stat-unread", "stat-today"])
+      $(id).textContent = "—";
+    $("search").value = "";
+    $("compose-form").reset();
+    $("compose-reply-id").value = "";
     document.querySelectorAll(".view").forEach((el) => el.classList.add("hidden"));
+    $("view-inbox").classList.remove("hidden");
     sessionStorage.removeItem("email_manager_token");
     $("app").classList.add("hidden");
     $("login").classList.remove("hidden");
